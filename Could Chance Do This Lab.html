@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Could Chance Do This Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>/* Layout idea: a fixed top bar with six station tabs; each station is a two-column bench
+   (machine on the left, task list on the right) that stacks to one column on small screens. */
+:root{
+  color-scheme: light;
+  --navy:#232D4B; --orange:#E57200; --teal:#1F7A7A; --ink:#1B2233; --muted:#667085;
+  --paper:#F2F4F8; --card:#FFFFFF; --line:#D5DAE5; --pale:#E9EDF5; --warn:#B42318; --good:#177245;
+  --orange-soft:#FFF0DE; --teal-soft:#E0F1F0; --navy-soft:#E4E7F0;
+  --display:"Bricolage Grotesque","Trebuchet MS",Arial,sans-serif;
+  --body:"IBM Plex Sans","Segoe UI",Arial,sans-serif;
+  --mono:"IBM Plex Mono",Consolas,"Courier New",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5}
+h1,h2,h3{font-family:var(--display);color:var(--navy);text-wrap:balance;margin:0;line-height:1.15}
+h1{font-size:clamp(2rem,5vw,3.4rem);letter-spacing:-.02em}
+h2{font-size:1.7rem;letter-spacing:-.01em}
+h3{font-size:1.08rem}
+p{margin:.5em 0}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+code,.mono{font-family:var(--mono);font-size:.92em}
+.num{font-variant-numeric:tabular-nums}
+
+/* top bar */
+#bar{position:sticky;top:0;z-index:30;background:var(--navy);color:#fff;display:flex;gap:10px;align-items:center;padding:8px 16px;flex-wrap:wrap}
+#bar .brand{font-family:var(--display);font-weight:700;font-size:1.05rem;margin-right:6px;white-space:nowrap}
+#bar .brand b{color:#FFB25E}
+#tabs{display:flex;gap:6px;flex:1;flex-wrap:wrap}
+.tab{border:1.5px solid #5B658A;background:transparent;color:#C9CEDC;border-radius:999px;padding:4px 12px;font-size:.86rem;font-weight:600}
+.tab[disabled]{opacity:.45;cursor:not-allowed}
+.tab.on{background:#fff;color:var(--navy);border-color:#fff}
+.tab.done::before{content:"\2713\00a0";color:#7BE0B0}
+.tab.on.done::before{color:var(--good)}
+.barbtn{border:0;border-radius:999px;padding:6px 14px;font-weight:700;background:var(--orange);color:#fff}
+#clock{font-size:.82rem;color:#C9CEDC;white-space:nowrap}
+
+main{max-width:1340px;margin:0 auto;padding:22px 16px 80px}
+.station{display:none}
+.station.on{display:block}
+.eyebrow{font-family:var(--mono);font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--orange);font-weight:600}
+.lede{max-width:68ch;color:#364058;font-size:1.05rem}
+.bench{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(300px,1fr);gap:18px;margin-top:16px;align-items:start}
+@media (max-width:980px){.bench{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.machine{position:sticky;top:64px;max-height:calc(100vh - 76px);overflow-y:auto}
+@media (max-width:980px){.machine{position:static;max-height:none}}
+canvas{display:block;width:100%;height:auto;touch-action:none;border-radius:8px}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.btn{border:1.5px solid var(--navy);background:var(--navy);color:#fff;border-radius:10px;padding:8px 14px;font-weight:600}
+.btn.alt{background:#fff;color:var(--navy)}
+.btn.hot{background:var(--orange);border-color:var(--orange)}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.readout{font-family:var(--mono);font-size:.9rem;color:var(--muted);margin-left:auto}
+.pairnote{background:var(--teal-soft);border-left:4px solid var(--teal);padding:8px 12px;border-radius:6px;margin-top:12px;font-size:.93rem;max-width:68ch}
+
+/* tasks */
+.tasks{display:flex;flex-direction:column;gap:12px}
+.task{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:12px;padding:12px 14px}
+.task.active{border-left-color:var(--orange);box-shadow:0 2px 10px rgba(35,45,75,.08)}
+.task.done{border-left-color:var(--good)}
+.task.locked{opacity:.5}
+.task.locked .body{display:none}
+.task .head{display:flex;gap:8px;align-items:baseline}
+.task .n{font-family:var(--mono);font-weight:600;color:var(--orange);font-size:.85rem}
+.task.done .n{color:var(--good)}
+.task .state{margin-left:auto;font-size:.78rem;font-weight:700;color:var(--good);white-space:nowrap}
+.task h3{font-size:1rem}
+.opts{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.opt{text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:9px;padding:7px 10px;color:var(--ink)}
+.opt:hover{border-color:var(--navy)}
+.opt.right{border-color:var(--good);background:#E8F6EE}
+.opt.wrong{border-color:var(--warn);background:#FDECEA}
+.fb{margin-top:8px;font-size:.93rem;padding:8px 10px;border-radius:8px;background:var(--pale)}
+.fb.ok{background:#E8F6EE}.fb.no{background:#FDECEA}
+.numrow{display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap}
+input[type=number],input[type=text],textarea{font:inherit;border:1.5px solid var(--line);border-radius:8px;padding:7px 9px;background:#fff;color:var(--ink)}
+input[type=number]{width:120px;font-family:var(--mono)}
+details.why{margin-top:8px;font-size:.93rem}
+details.why summary{cursor:pointer;color:var(--teal);font-weight:700;list-style:none;display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--teal);border-radius:999px;padding:2px 12px}
+details.why summary::-webkit-details-marker{display:none}
+details.why[open] summary{background:var(--teal);color:#fff}
+details.why .in{margin-top:8px;padding:10px 12px;background:var(--teal-soft);border-radius:8px}
+.term{border:0;background:none;padding:0;color:var(--teal);font-weight:600;border-bottom:1.5px dotted var(--teal)}
+.next{margin-top:18px;display:flex;justify-content:flex-end}
+
+/* dataframe */
+.df{border-collapse:separate;border-spacing:0 5px;font-family:var(--mono);font-size:.95rem}
+.df th{font-size:.78rem;color:var(--muted);text-align:left;padding:0 10px;font-weight:600}
+.df td{background:var(--pale);padding:5px 10px}
+.df td:first-child{border-radius:7px 0 0 7px;color:var(--muted)}
+.df td:last-child{border-radius:0 7px 7px 0}
+.df td.v{text-align:right;font-weight:600}
+.pill{border:0;border-radius:999px;padding:3px 14px;color:#fff;font-family:var(--body);font-weight:700;font-size:.85rem;min-width:118px;transition:background .25s,transform .25s}
+.pill.g0{background:var(--navy)}.pill.g1{background:var(--teal)}
+.pill.sel{outline:3px solid var(--orange);outline-offset:2px;transform:scale(1.06)}
+.dfwrap{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+.sum{min-width:230px;flex:1}
+.sum .row{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line);font-family:var(--mono)}
+.sum .big{font-size:1.5rem;font-weight:700;color:var(--orange);font-family:var(--display)}
+.codeline{font-family:var(--mono);background:var(--pale);border-radius:8px;padding:8px 12px;font-size:.88rem;overflow-x:auto;white-space:pre;margin-top:10px}
+
+/* station 4 */
+.score{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+@media (max-width:700px){.score{grid-template-columns:minmax(0,1fr)}}
+.gauge{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff}
+.gauge .name{font-weight:700;color:var(--navy);font-size:.92rem}
+.gauge .p{font-family:var(--display);font-size:1.7rem;font-weight:700;line-height:1.1}
+.gauge .verdict{display:inline-block;font-size:.76rem;font-weight:700;border-radius:999px;padding:2px 10px;margin-top:2px}
+.gauge.rej .verdict{background:var(--teal);color:#fff}
+.gauge.keep .verdict{background:var(--orange-soft);color:#8A4500}
+.gauge.rej .p{color:var(--teal)}.gauge.keep .p{color:#B45A00}
+.gauge .sub{font-family:var(--mono);font-size:.78rem;color:var(--muted);margin-top:4px}
+.seg{display:inline-flex;border:1.5px solid var(--navy);border-radius:9px;overflow:hidden}
+.seg button{border:0;background:#fff;color:var(--navy);padding:5px 12px;font-weight:600;font-size:.88rem}
+.seg button.on{background:var(--navy);color:#fff}
+.jdf{max-height:250px;overflow:auto;margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:4px 8px}
+.jdf table{width:100%}
+.jdf input{width:92px;padding:2px 6px;font-size:.88rem}
+.jdf tr.ed td{background:var(--orange-soft)}
+.jdf tr.cur td{box-shadow:inset 0 0 0 2px var(--orange)}
+.jdf .pill{min-width:128px;font-size:.78rem;padding:2px 8px}
+
+/* drawer */
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(440px,100%);background:#fff;z-index:50;box-shadow:-8px 0 30px rgba(20,25,45,.25);transform:translateX(105%);transition:transform .25s;display:flex;flex-direction:column}
+#drawer.open{transform:none}
+#drawer header{background:var(--orange);color:#fff;padding:14px 16px;display:flex;gap:10px;align-items:center}
+#drawer header h2{color:#fff;font-size:1.25rem;flex:1}
+#drawer input{margin:12px 16px 4px}
+#cards{overflow:auto;padding:8px 16px 30px;display:flex;flex-direction:column;gap:10px}
+.gcard{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.gcard.hit{border-color:var(--orange);box-shadow:0 0 0 3px var(--orange-soft)}
+.gcard h3{margin-bottom:4px}
+.gcard .lab{font-size:.88rem;color:#364058;background:var(--pale);border-radius:6px;padding:6px 8px;margin-top:6px}
+.gcard pre{font-family:var(--mono);font-size:.8rem;background:var(--navy);color:#E9EDF5;border-radius:6px;padding:8px;overflow-x:auto;margin:6px 0 0}
+
+/* welcome and ticket */
+.hero{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(280px,1fr);gap:24px;align-items:start}
+@media (max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
+.form label{display:block;font-weight:600;font-size:.9rem;margin-top:10px}
+.form input[type=text]{width:100%}
+.plan{display:grid;gap:8px;margin-top:14px}
+.plan div{display:flex;gap:10px;align-items:baseline;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.plan b{font-family:var(--mono);color:var(--orange)}
+.plan span{margin-left:auto;color:var(--muted);font-size:.85rem;white-space:nowrap}
+textarea{width:100%;min-height:110px}
+.wc{font-size:.82rem;color:var(--muted)}
+#ticket{font-family:var(--mono);font-size:.85rem;white-space:pre-wrap;background:#fff;border:2px dashed var(--navy);border-radius:10px;padding:14px;margin-top:12px;overflow-x:auto}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:700px){.grid2{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{#bar,.controls,.next,#drawer,.noprint{display:none!important}body{background:#fff}}
+@media (max-width:720px){#bar{position:static;padding:8px 12px}#tabs{flex-wrap:nowrap;overflow-x:auto;flex-basis:100%;order:3}.tab{white-space:nowrap}.machine{top:0}}
+</style>
+</head>
+<body>
+<div id="bar"><span class="brand">Could chance <b>do this?</b></span><nav id="tabs" aria-label="Stations"></nav><span id="clock"></span><button class="barbtn" id="gopen" type="button">Definitions</button></div>
+<main></main>
+<aside id="drawer" aria-label="Definitions"><header><h2>Definitions</h2><button class="btn alt" id="gclose" type="button">Close</button></header><input type="text" id="gsearch" placeholder="Search a term, for example p-value" aria-label="Search definitions"><div id="cards"></div></aside>
+<script>"use strict";
+/* ---------- data ---------- */
+// Class change scores on the 15 Discount problems (October minus September), as counts per value. No student identifiers.
+const CLASS_COUNTS = [
+  {"-7":3,"-6":1,"-5":2,"-4":3,"-3":8,"-2":10,"-1":18,"0":38,"1":23,"2":22,"3":7,"4":9,"5":4,"6":2,"7":1,"8":1,"9":2,"10":1},
+  {"-14":1,"-12":1,"-11":1,"-10":3,"-9":1,"-8":1,"-7":2,"-6":3,"-5":6,"-4":7,"-3":11,"-2":11,"-1":21,"0":11,"1":13,"2":13,"3":10,"4":5,"5":3,"6":3,"7":1,"8":1,"10":1}];
+const PT = 100 / 15;
+const CLASS = [[], []];
+CLASS_COUNTS.forEach((c, g) => Object.keys(c).map(Number).sort((a, b) => a - b).forEach(v => { for (let i = 0; i < c[v]; i++) CLASS[g].push(v); }));
+const GN = ["PROLOF", "comparison"];
+// Jack's sugar study from the lecture (grams of sugar per day). Group 0 = No Specific Diet, 1 = Less Sugar Diet.
+const JACK = [
+  [87.93,102.77,110.84,76.54,104.29,105.06,94.25,94.53,94.36,91.1,95.23,90.02,92.24,100.64,109.59,98.9,94.89,90.89,91.63,124.16,101.34,95.09,95.59,104.6,93.06,85.52,105.75,89.76,99.85,90.64,111.02,95.24,92.91,94.99,83.71,88.32,78.2,86.59,97.06,95.34,114.49,89.31,91.45,97.19,90.06,90.31,88.93,87.48,94.76,95.03],
+  [92.93,93.55,89.45,87.73,93.03,80.91,93.15,88.62,88.58,85.4,89.42,99.09,91.85,92.6,86.25,94.08,85.57,88.34,95.6,91.49,93.9,97.28,86.78,82.23,82.01,99.03,87.59,93.1,93.06,89.19,94.06,100.98,100.25,98.16,91.27,92.46,88.38,81.69,98.84,90.13,95.64,78.1,84.7,94.69,94.27,97.3,82.93,92.84,92.92,83.47]];
+const JN = ["No Specific Diet", "Less Sugar Diet"];
+
+/* ---------- random numbers ---------- */
+function hashStr(s) { let h = 2166136261 >>> 0; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function shuffle(a, r) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+function rnorm(r) { let u = 0, v = 0; while (u === 0) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+
+/* ---------- statistics ---------- */
+const mean = a => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i]; return s / a.length; };
+const sd = a => { const m = mean(a); let s = 0; for (let i = 0; i < a.length; i++) s += (a[i] - m) * (a[i] - m); return Math.sqrt(s / (a.length - 1)); };
+const median = a => { const b = Array.from(a).sort((x, y) => x - y), n = b.length; return n % 2 ? b[(n - 1) / 2] : (b[n / 2 - 1] + b[n / 2]) / 2; };
+const trimmed = a => { const b = Array.from(a).sort((x, y) => x - y), k = Math.floor(.2 * b.length); let s = 0; for (let i = k; i < b.length - k; i++) s += b[i]; return s / (b.length - 2 * k); };
+const STAT = { mean: mean, trim: trimmed, median: median };
+const STAT_NAME = { mean: "mean", trim: "20% trimmed mean", median: "median" };
+function lgamma(x) { const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, .1208650973866179e-2, -.5395239384953e-5]; let y = x, t = x + 5.5; t -= (x + .5) * Math.log(t); let s = 1.000000000190015; for (let j = 0; j < 6; j++) s += c[j] / ++y; return -t + Math.log(2.5066282746310005 * s / x); }
+function betacf(a, b, x) { let qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap; if (Math.abs(d) < 1e-30) d = 1e-30; d = 1 / d; let h = d;
+  for (let m = 1; m <= 200; m++) { const m2 = 2 * m; let aa = m * (b - m) * x / ((qam + m2) * (a + m2)); d = 1 + aa * d; if (Math.abs(d) < 1e-30) d = 1e-30; c = 1 + aa / c; if (Math.abs(c) < 1e-30) c = 1e-30; d = 1 / d; h *= d * c;
+    aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2)); d = 1 + aa * d; if (Math.abs(d) < 1e-30) d = 1e-30; c = 1 + aa / c; if (Math.abs(c) < 1e-30) c = 1e-30; d = 1 / d; const del = d * c; h *= del; if (Math.abs(del - 1) < 3e-9) break; } return h; }
+function ibeta(a, b, x) { if (x <= 0) return 0; if (x >= 1) return 1; const bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x)); return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b; }
+function tTwoSided(t, df) { return ibeta(df / 2, .5, df / (df + t * t)); }
+function welch(A, B) { const va = sd(A) ** 2 / A.length, vb = sd(B) ** 2 / B.length, se = Math.sqrt(va + vb), diff = mean(A) - mean(B), t = diff / se;
+  const df = (va + vb) ** 2 / (va * va / (A.length - 1) + vb * vb / (B.length - 1)); return { diff, se, t, df, p: tTwoSided(t, df), sdA: sd(A), sdB: sd(B) }; }
+function permTest(A, B, f, R, r) { const all = A.concat(B), n = A.length, obs = f(A) - f(B), dist = new Float64Array(R); let far = 0;
+  for (let i = 0; i < R; i++) { shuffle(all, r); const d = f(all.slice(0, n)) - f(all.slice(n)); dist[i] = d; if (Math.abs(d) >= Math.abs(obs) - 1e-9) far++; }
+  return { obs, dist, far, p: (far + 1) / (R + 1) }; }
+function bootTest(A, B, f, R, r) { const obs = f(A) - f(B), dist = new Float64Array(R), a = new Array(A.length), b = new Array(B.length); let le = 0, ge = 0;
+  for (let i = 0; i < R; i++) { for (let j = 0; j < a.length; j++) a[j] = A[Math.floor(r() * A.length)]; for (let j = 0; j < b.length; j++) b[j] = B[Math.floor(r() * B.length)];
+    const d = f(a) - f(b); dist[i] = d; if (d <= 0) le++; if (d >= 0) ge++; }
+  return { obs, dist, le, ge, p: Math.min(1, 2 * (Math.min(le, ge) + 1) / (R + 1)) }; }
+function quantile(sorted, q) { const i = (sorted.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i); return sorted[lo] + (sorted[hi] - sorted[lo]) * (i - lo); }
+
+/* ---------- formatting ---------- */
+const sgn = (v, d = 1) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(d);
+const peq = p => p < .001 ? "p < 0.001" : "p = " + (p < .01 ? p.toFixed(4) : p.toFixed(3));
+const fp = p => p < .001 ? "< 0.001" : p < .01 ? p.toFixed(4) : p.toFixed(3);
+const $ = (s, el) => (el || document).querySelector(s);
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const C = { navy: "#232D4B", orange: "#E57200", teal: "#1F7A7A", ink: "#1B2233", muted: "#667085", line: "#D5DAE5", pale: "#E9EDF5", pool: "#9AA1B4", bg: "#FFFFFF" };
+const GC = [C.navy, C.teal];
+function hex(c) { return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }
+function mixc(a, b, t) { const x = hex(a), y = hex(b); return "rgb(" + x.map((v, i) => Math.round(v + (y[i] - v) * t)).join(",") + ")"; }
+const ease = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+const REDUCED = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- canvas with a fixed logical width of 1000 ---------- */
+function Stage(canvas, H) { const dpr = Math.min(2, window.devicePixelRatio || 1); canvas.width = 1000 * dpr; canvas.height = H * dpr; canvas.style.aspectRatio = "1000 / " + H;
+  const g = canvas.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const s = { g, H, W: 1000, canvas,
+    clear() { g.clearRect(0, 0, 1000, H); g.fillStyle = C.bg; g.fillRect(0, 0, 1000, H); },
+    text(t, x, y, o = {}) { g.font = (o.bold === false ? "400 " : "600 ") + Math.round((o.size || 14) * 1.18) + "px " + (o.mono ? '"IBM Plex Mono",monospace' : '"IBM Plex Sans",Arial,sans-serif'); g.fillStyle = o.color || C.ink; g.textAlign = o.align || "center"; g.textBaseline = o.base || "middle"; g.globalAlpha = o.alpha == null ? 1 : o.alpha; g.fillText(t, x, y); g.globalAlpha = 1; },
+    dot(x, y, r, fill, ring) { g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fillStyle = fill; g.fill(); if (ring) { g.lineWidth = 2; g.strokeStyle = ring; g.stroke(); } },
+    line(x0, y0, x1, y1, col, w = 1.5, dash) { g.beginPath(); g.setLineDash(dash || []); g.moveTo(x0, y0); g.lineTo(x1, y1); g.strokeStyle = col; g.lineWidth = w; g.stroke(); g.setLineDash([]); },
+    rect(x, y, w, h, fill, a) { g.globalAlpha = a == null ? 1 : a; g.fillStyle = fill; g.fillRect(x, y, w, h); g.globalAlpha = 1; },
+    px(ev) { const r = canvas.getBoundingClientRect(); return [(ev.clientX - r.left) / r.width * 1000, (ev.clientY - r.top) / r.height * H]; } };
+  return s; }
+
+/* dot stacks for integer change scores (-14..10 problems) */
+const VLO = -14, VHI = 10, NV = VHI - VLO + 1;
+function stackPos(values, x0, x1, base, r, ncol) { const bw = (x1 - x0) / NV, seen = {}, out = [];
+  for (let i = 0; i < values.length; i++) { const v = values[i], k = seen[v] || 0; seen[v] = k + 1; const cx = x0 + (v - VLO + .5) * bw, col = k % ncol, row = Math.floor(k / ncol);
+    out.push([cx + (col - (ncol - 1) / 2) * (2 * r + 1), base - r - row * (2 * r + 1)]); } return out; }
+function stackAxis(st, x0, x1, base, label) { st.line(x0, base + 1, x1, base + 1, C.line); const bw = (x1 - x0) / NV;
+  if (label) for (let v = -12; v <= 9; v += 3) { const x = x0 + (v - VLO + .5) * bw; st.line(x, base + 1, x, base + 5, C.line); st.text(sgn(v * PT, 0), x, base + 15, { size: 11, color: C.muted, bold: false }); } }
+const xOfPoints = (pts, x0, x1) => x0 + (pts / PT - VLO + .5) * (x1 - x0) / NV;
+
+/* histogram of resampled differences */
+function drawHist(st, o) { // o: values, n, lo, hi, bin, x0, x1, base, hmax, color, hl(mid)->bool, ticks step
+  const { values, n, lo, hi, bin, x0, x1, base, hmax } = o, nb = Math.round((hi - lo) / bin), cnt = new Uint32Array(nb);
+  for (let i = 0; i < n; i++) { const k = Math.floor((values[i] - lo) / bin); if (k >= 0 && k < nb) cnt[k]++; }
+  let top = 1; for (let k = 0; k < nb; k++) if (cnt[k] > top) top = cnt[k];
+  const X = v => x0 + (v - lo) / (hi - lo) * (x1 - x0);
+  for (let k = 0; k < nb; k++) { if (!cnt[k]) continue; const m = lo + (k + .5) * bin, h = Math.max(2, hmax * cnt[k] / Math.max(top, o.minTop || 1)); st.rect(X(lo + k * bin) + .6, base - h, X(lo + (k + 1) * bin) - X(lo + k * bin) - 1.2, h, o.hl && o.hl(m) ? C.orange : o.color); }
+  st.line(x0, base + 1, x1, base + 1, C.muted);
+  for (let v = Math.ceil(lo / o.step) * o.step; v <= hi; v += o.step) { st.line(X(v), base + 1, X(v), base + 6, C.muted); st.text(sgn(v, o.dec || 0), X(v), base + 17, { size: 12, color: C.muted, bold: false }); }
+  if (o.unit) st.text(o.unit, (x0 + x1) / 2, base + 36, { size: 12, color: C.muted, bold: false });
+  return X; }
+
+"use strict";
+const GLOSS = [
+  { k: "null", t: "Null hypothesis (H0)", d: "The skeptical claim that a test tries to knock down: nothing is going on. For two groups, it says the groups do not differ, so any gap in the data came from chance.", lab: "“The logic program made no difference” and “the diet made no difference.” Under H0 the class label is only a sticker.", r: "# H0: mean change is the same in both classes" },
+  { k: "alt", t: "Alternative hypothesis (HA)", d: "The claim that stands if the null hypothesis is rejected: the groups differ. A two-sided alternative allows a difference in either direction.", lab: "Every test in this lab is two-sided." },
+  { k: "stat", t: "Test statistic", d: "One number, computed from the data, that measures how far the data are from what the null hypothesis expects.", lab: "Mostly the difference in means between two groups. In Station 4 it can also be a difference in trimmed means or medians.", r: 'obs <- mean(change[class == "PROLOF"]) -\n       mean(change[class == "comparison"])' },
+  { k: "pvalue", t: "p-value", d: "The probability, computed <i>assuming the null hypothesis is true</i>, of a test statistic at least as extreme as the one observed. A small p-value means the data would be surprising in a no-effect world. It is not the probability that the null hypothesis is true, and it does not measure the size of an effect.", lab: "Count the resampled results at least as extreme as the real one, add 1, and divide by the number of resamples plus 1.", r: "p <- (sum(abs(diffs) >= abs(obs)) + 1) / (N + 1)" },
+  { k: "alpha", t: "Significance level (α)", d: "The cutoff chosen before looking at the data, usually .05. If p is below it, the null hypothesis is rejected. It is also the false-alarm rate the test promises when the null hypothesis is true." },
+  { k: "type1", t: "False alarm (Type I error)", d: "Rejecting a null hypothesis that is true: declaring a dragon when the garage is empty. An honest test at the .05 level does this in 5% of no-effect studies.", lab: "Station 5 counts false alarms in 1,000 no-effect studies." },
+  { k: "ttest", t: "Two-sample t test (Welch)", d: "Compares two means using a formula: t = (difference in means) / (standard error). The p-value comes from a t curve. The formula is accurate when the sample means behave like a bell curve: roughly symmetric data without wild values, or large samples.", lab: "The first gauge in Station 4 and the first grid in Station 5.", r: "t.test(sugar ~ group, data = jack)" },
+  { k: "se", t: "Standard error", d: "How much a statistic (here, a difference in means) would bounce around from sample to sample. For two means it is sqrt(s1^2/n1 + s2^2/n2), so one wild value that inflates a group's SD inflates the standard error too.", lab: "The gray bar in the t gauge. Watch it grow when a value is dragged far away.", r: "se <- sqrt(sd(a)^2 / length(a) + sd(b)^2 / length(b))" },
+  { k: "sd", t: "Standard deviation (SD)", d: "The typical distance of the values from their mean. Because distances are squared before averaging, a single extreme value can raise the SD a great deal." },
+  { k: "perm", t: "Permutation test", d: "A test that builds its own yardstick. If the null hypothesis is true, group labels are arbitrary, so shuffle them many times and recompute the statistic each time. The p-value is the share of shuffles at least as extreme as the real result. No bell curve is assumed.", lab: "Station 1 by hand (all 924 splits), Station 2 with 285 students, the second gauge in Station 4.", r: 'N <- 9999; diffs <- numeric(N)\nfor (i in 1:N) {\n  s <- sample(df$class)\n  diffs[i] <- mean(df$change[s == "PROLOF"]) -\n              mean(df$change[s == "comparison"])\n}\n(sum(abs(diffs) >= abs(obs)) + 1) / (N + 1)' },
+  { k: "nulldist", t: "Null distribution", d: "The values a test statistic takes when the null hypothesis is true. A t test gets it from a formula (the t curve). A permutation test gets it by shuffling labels.", lab: "The navy histogram in the Shuffle Machine. It is centered on zero." },
+  { k: "exch", t: "Exchangeability", d: "The condition a permutation test relies on: if the null hypothesis is true, swapping labels between units changes nothing that matters. It can fail when the groups have very different spreads together with very different sizes." },
+  { k: "boot", t: "Bootstrap", d: "Treat the sample as a stand-in for the population and draw new samples from it, with replacement, each the same size as the original. The spread of a statistic across these resamples estimates how uncertain it is.", lab: "The Bootstrap Machine redraws each class from itself.", r: "a <- sample(x, replace = TRUE)" },
+  { k: "repl", t: "With replacement", d: "Each drawn unit is put back before the next draw, so it can be drawn again. In a resample of the same size as the data, about 63% of the units appear at least once and about 37% are left out." },
+  { k: "boottest", t: "Bootstrap test", d: "Resample each group from itself many times and compute the difference each time. The two-sided p-value is twice the share of resampled differences that fall on the far side of zero. The labels are never shuffled.", lab: "Station 3 and the third gauge in Station 4.", r: 'N <- 9999; diffs <- numeric(N)\nfor (i in 1:N) {\n  a <- sample(x1, replace = TRUE)\n  b <- sample(x2, replace = TRUE)\n  diffs[i] <- mean(a) - mean(b)\n}\n2 * (min(sum(diffs <= 0), sum(diffs >= 0)) + 1) / (N + 1)' },
+  { k: "ci", t: "Bootstrap percentile interval", d: "The middle 95% of the bootstrap statistics: from the 2.5th to the 97.5th percentile. It gives a range of plausible values for the true difference (Week 13).", lab: "The navy bracket above the bootstrap histogram.", r: "quantile(diffs, c(.025, .975))" },
+  { k: "outlier", t: "Outlier", d: "A value far from the rest of the data. It may be a typo, a measurement problem, or a real but unusual case. Means and SDs are pulled strongly by outliers. Always look at the data before testing.", lab: "Jack's 1,000 g of sugar per day." },
+  { k: "robust", t: "Robust statistic", d: "A summary that barely moves when a few values are extreme. The median and the trimmed mean are robust. The mean and the SD are not." },
+  { k: "median", t: "Median", d: "The middle value when the data are sorted. Half of the values are below it and half above.", r: "median(x)" },
+  { k: "trim", t: "Trimmed mean", d: "The mean after dropping a fixed share of the lowest and highest values. This lab trims 20% from each end.", r: "mean(x, trim = 0.2)" },
+  { k: "twosided", t: "Two-sided test", d: "A test that counts extreme results in both directions: a difference of +9 and a difference of −9 are equally far from zero." },
+  { k: "change", t: "Change score", d: "A student's later score minus the earlier score. Reducing each student to one change score turns a before-and-after design into a simple two-group comparison (the matched-pairs idea from the book, Section 5.4).", lab: "Discount problems: October minus September, in percentage points." },
+  { k: "skew", t: "Skewed data", d: "Data with a long tail on one side, such as reaction times or income. With skewed data and small samples, the sample mean does not follow a bell curve closely, and t-test p-values can be off." },
+  { k: "design", t: "What a p-value cannot tell you", d: "A small p-value rules out chance as an easy explanation for a gap. It does not say what caused the gap. For the class result, the two sections were not randomly assigned, had different professors, and differed at the start. Those are questions about the research design (Week 12), not about the test." }
+];
+
+"use strict";
+/* ---------- state ---------- */
+const KEY = "chance-lab-v1";
+let S = { mode: "solo", n1: "", id1: "", n2: "", id2: "", ms: 0, done: {}, miss: {}, rec: {}, guide: 0, refl: ["", ""], station: 0 };
+try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch (e) {}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+setInterval(() => { if (!document.hidden && S.id1) { S.ms += 1000; if (S.ms % 5000 === 0) save(); const c = $("#clock"); if (c) c.textContent = Math.floor(S.ms / 60000) + " min"; } }, 1000);
+
+/* ---------- stations and tasks ---------- */
+const ST = []; // {key,title,mins,tasks:[],build(root),show()}
+function station(o) { o.tasks = []; ST.push(o); return o; }
+function task(st, id, title, build) { const t = { id, title, build, st }; st.tasks.push(t); return t; }
+const isDone = id => !!S.done[id];
+function activeTask(st) { return st.tasks.find(t => !isDone(t.id)); }
+const stDone = st => st.tasks.every(t => isDone(t.id));
+function complete(id, msg) { if (S.done[id]) return; S.done[id] = true; save();
+  const t = ST.flatMap(s => s.tasks).find(x => x.id === id); if (t && t.card && msg) { let f = $(".auto", t.card); if (!f) { f = el("div", "fb ok auto"); $(".body", t.card).appendChild(f); } f.className = "fb ok auto"; f.innerHTML = msg; }
+  refresh(); }
+function refresh() { ST.forEach((st, i) => { const a = activeTask(st);
+    st.tasks.forEach(t => { if (!t.card) return; t.card.classList.toggle("done", isDone(t.id)); t.card.classList.toggle("active", t === a); t.card.classList.toggle("locked", !isDone(t.id) && t !== a); $(".state", t.card).textContent = isDone(t.id) ? "done" : ""; });
+    const nb = $("#next" + i); if (nb) nb.disabled = !stDone(st);
+    const tab = $("#tab" + (i + 1)); if (tab) { tab.classList.toggle("done", stDone(st)); tab.disabled = !S.id1 || (i > 0 && !stDone(ST[i - 1])); } });
+  const tt = $("#tabT"); if (tt) tt.disabled = !S.id1 || !ST.every(stDone);
+  if (ST[S.station - 1] && ST[S.station - 1].update) ST[S.station - 1].update(); }
+function renderTasks(st, host) { st.tasks.forEach((t, i) => { const c = el("div", "task"); c.innerHTML = '<div class="head"><span class="n">' + (i + 1) + '</span><h3>' + t.title + '</h3><span class="state"></span></div><div class="body"></div>'; t.card = c; t.build($(".body", c), t); host.appendChild(c); }); }
+function mcq(body, id, opts) { const box = el("div", "opts"), fb = el("div", "fb"); fb.hidden = true;
+  opts.forEach(o => { const b = el("button", "opt", o.t); b.type = "button"; b.onclick = () => { fb.hidden = false; fb.innerHTML = o.fb; fb.className = "fb " + (o.ok ? "ok" : "no"); b.classList.add(o.ok ? "right" : "wrong"); if (o.ok) complete(id); else if (!isDone(id)) { S.miss[id] = (S.miss[id] || 0) + 1; save(); } }; box.appendChild(b); if (isDone(id) && o.ok) { b.classList.add("right"); fb.hidden = false; fb.className = "fb ok"; fb.innerHTML = o.fb; } });
+  body.appendChild(box); body.appendChild(fb); }
+function numq(body, id, o) { const row = el("div", "numrow"), inp = el("input"), b = el("button", "btn", "Check"), fb = el("div", "fb"); inp.type = "number"; inp.step = "any"; inp.id = "in_" + id; inp.setAttribute("aria-label", o.label || "answer"); b.type = "button"; fb.hidden = true;
+  const go = () => { const v = parseFloat(inp.value); if (isNaN(v)) return; fb.hidden = false; if (o.check(v)) { fb.className = "fb ok"; fb.innerHTML = o.ok(v); if (o.rec) S.rec[o.rec] = v; complete(id); } else { S.miss[id] = (S.miss[id] || 0) + 1; save(); fb.className = "fb no"; fb.innerHTML = S.miss[id] >= 3 ? "The answer is <b>" + o.answer() + "</b>. Type it in to continue. " + o.hint() : "Not yet. " + o.hint(); } };
+  b.onclick = go; inp.onkeydown = e => { if (e.key === "Enter") go(); }; row.appendChild(inp); row.appendChild(b); body.appendChild(row); body.appendChild(fb);
+  if (isDone(id) && o.rec && S.rec[o.rec] != null) { inp.value = S.rec[o.rec]; fb.hidden = false; fb.className = "fb ok"; fb.innerHTML = o.ok(S.rec[o.rec]); } }
+const why = (label, html) => '<details class="why"><summary>' + label + '</summary><div class="in">' + html + "</div></details>";
+const term = (k, text) => '<button type="button" class="term" data-term="' + k + '">' + text + "</button>";
+
+/* ---------- navigation ---------- */
+function go(i) { S.station = i; save(); document.querySelectorAll(".station").forEach((s, k) => s.classList.toggle("on", k === i)); document.querySelectorAll(".tab").forEach((t, k) => t.classList.toggle("on", k === i));
+  if (i >= 1 && i <= ST.length) { const st = ST[i - 1]; if (!st.built) { buildStation(st, i - 1); st.built = true; } if (st.show) st.show(); }
+  if (i === ST.length + 1) buildTicket(); refresh(); window.scrollTo(0, 0); }
+function buildStation(st, i) { const root = $("#s" + (i + 1));
+  root.innerHTML = '<div class="eyebrow">Station ' + (i + 1) + " of " + ST.length + " · about " + st.mins + ' minutes</div><h2>' + st.title + '</h2><p class="lede">' + st.lede + "</p>" +
+    (S.mode === "pair" ? '<div class="pairnote"><b>Pair rule:</b> ' + st.pair + "</div>" : "") +
+    '<div class="bench"><div class="card machine"></div><div class="tasks"></div></div><p class="wc" style="text-align:right;margin-top:14px">Every control keeps working after a task is done. Experiment as much as you like: nothing you try can undo your progress.</p><div class="next" style="margin-top:6px"><button class="btn hot" id="next' + i + '" type="button">' + (i === ST.length - 1 ? "Go to the exit ticket" : "Next station") + " →</button></div>";
+  st.build($(".machine", root)); renderTasks(st, $(".tasks", root)); $("#next" + i).onclick = () => go(i + 2); }
+
+/* ---------- definitions drawer ---------- */
+function openGuide(k) { const d = $("#drawer"); d.classList.add("open"); S.guide++; save(); $("#gsearch").value = ""; filterGuide("");
+  document.querySelectorAll(".gcard").forEach(c => c.classList.remove("hit")); if (k) { const c = $("#g_" + k); if (c) { c.classList.add("hit"); c.scrollIntoView({ block: "center" }); } } else $("#gsearch").focus(); }
+function filterGuide(q) { q = q.toLowerCase(); document.querySelectorAll(".gcard").forEach(c => { c.hidden = q && !c.textContent.toLowerCase().includes(q); }); }
+function buildGuide() { const host = $("#cards"); GLOSS.forEach(g => { const c = el("div", "gcard"); c.id = "g_" + g.k; c.innerHTML = "<h3>" + g.t + "</h3><div>" + g.d + "</div>" + (g.lab ? '<div class="lab"><b>In this lab:</b> ' + g.lab + "</div>" : "") + (g.r ? "<pre>" + esc(g.r) + "</pre>" : ""); host.appendChild(c); });
+  $("#gsearch").oninput = e => filterGuide(e.target.value); $("#gclose").onclick = () => $("#drawer").classList.remove("open"); $("#gopen").onclick = () => openGuide();
+  document.addEventListener("click", e => { const t = e.target.closest(".term"); if (t) openGuide(t.dataset.term); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") $("#drawer").classList.remove("open"); }); }
+
+/* ---------- welcome ---------- */
+function buildWelcome() { const r = $("#s0");
+  r.innerHTML = '<div class="hero"><div><div class="eyebrow">Final lab · Research Methods &amp; Data Analysis I</div><h1>Could chance do this?</h1>' +
+    '<p class="lede">In Week 1 a man said there was a dragon in his garage, and every test you proposed met a new excuse. This lab hands you the machines that end the excuses. You will shuffle labels, redraw samples, and then vandalize a dataset to see which test survives.</p>' +
+    '<div class="plan">' + ST.map((s, i) => "<div><b>" + (i + 1) + "</b> " + s.title + "<span>" + s.mins + " min</span></div>").join("") + '<div><b>✓</b> Exit ticket<span>5 min</span></div></div>' +
+    '<p class="lede" style="font-size:.95rem">About 45 to 50 minutes. The orange <b>Definitions</b> button explains every term, with R code. Teal <b>Why?</b> buttons explain what a machine is doing. Use both as often as you like.</p></div>' +
+    '<div class="card form"><h3>Who is at the keyboard?</h3><div class="seg" style="margin-top:10px" role="group" aria-label="Solo or pair"><button type="button" id="mSolo">Solo</button><button type="button" id="mPair">Pair</button></div>' +
+    '<label for="n1">Full name</label><input type="text" id="n1" autocomplete="name"><label for="id1">UVA computing ID</label><input type="text" id="id1" autocomplete="off" placeholder="abc1de">' +
+    '<div id="p2"><label for="n2">Partner: full name</label><input type="text" id="n2"><label for="id2">Partner: UVA computing ID</label><input type="text" id="id2" autocomplete="off"></div>' +
+    '<p style="font-size:.88rem;color:var(--muted)">The first computing ID seeds the twelve rows in Station 1, so every person or pair gets different numbers. Progress is saved in this browser.</p>' +
+    '<p style="font-size:.88rem"><b>Participation credit.</b> The lab counts as complete or incomplete. Wrong tries are part of the work and do not lower anything.</p>' +
+    '<div id="werr" class="fb no" hidden></div><div class="controls"><button class="btn hot" id="start" type="button">Start the lab →</button></div></div></div>';
+  let pick = S.mode; const setMode = m => { pick = m; $("#mSolo").classList.toggle("on", m === "solo"); $("#mPair").classList.toggle("on", m === "pair"); $("#p2").hidden = m !== "pair"; };
+  $("#mSolo").onclick = () => setMode("solo"); $("#mPair").onclick = () => setMode("pair"); setMode(S.mode);
+  ["n1", "id1", "n2", "id2"].forEach(k => { $("#" + k).value = S[k] || ""; });
+  if (S.id1) { $("#id1").disabled = true; $("#start").textContent = "Continue →"; }
+  $("#start").onclick = () => { const v = k => $("#" + k).value.trim(); const idok = x => /^[a-z]{2,3}[0-9][a-z0-9]{1,4}$/i.test(x); const err = $("#werr");
+    if (v("n1").length < 3 || !idok(v("id1")) || (pick === "pair" && (v("n2").length < 3 || !idok(v("id2"))))) { err.hidden = false; err.textContent = "Type a full name and a computing ID such as abc1de" + (pick === "pair" ? " for both partners." : "."); return; }
+    if (S.mode !== pick) { S.mode = pick; ST.forEach(st => { st.built = false; }); }
+    S.n1 = v("n1"); S.id1 = S.id1 || v("id1").toLowerCase(); S.n2 = S.mode === "pair" ? v("n2") : ""; S.id2 = S.mode === "pair" ? v("id2").toLowerCase() : ""; save(); go(Math.max(1, Math.min(S.station || 1, ST.length + 1))); }; }
+
+/* ---------- exit ticket ---------- */
+const words = s => (s.trim().match(/\S+/g) || []).length;
+function ticketText() { const r = S.rec, f = (k, d) => r[k] == null ? "NA" : (typeof r[k] === "number" ? r[k].toFixed(d == null ? 4 : d) : r[k]);
+  const body = ["COULD CHANCE DO THIS? FINAL LAB EXIT TICKET", "Mode: " + S.mode, "Name 1: " + S.n1, "Computing ID 1: " + S.id1].concat(S.mode === "pair" ? ["Name 2: " + S.n2, "Computing ID 2: " + S.id2] : []).concat([
+    "Stations completed: " + ST.filter(stDone).length + " of " + ST.length, "Tasks completed: " + Object.keys(S.done).length + " of " + ST.reduce((a, s) => a + s.tasks.length, 0),
+    "Active minutes: " + Math.round(S.ms / 60000), "Definitions opened: " + S.guide,
+    "S1 twelve rows: difference " + f("s1_diff", 1) + " points, exact p " + f("s1_p", 3),
+    "S2 shuffle test: p " + f("s2_p") + "; gap needed for p near .05: " + f("s2_gap", 1) + " points",
+    "S3 bootstrap test: p " + f("s3_p"),
+    "S4 typo: t-test p " + f("s4_typo_t", 3) + ", permutation p " + f("s4_typo_perm") + "; smallest edit that broke the t test: " + f("s4_min", 1) + " g; wrong-side typo permutation p " + f("s4_wrong_perm", 3),
+    "S5 false alarms: bell 10 vs 10: t " + f("s5_bell_t", 1) + "%, permutation " + f("s5_bell_p", 1) + "%; skewed 4 vs 40: t " + f("s5_skew_t", 1) + "%, permutation " + f("s5_skew_p", 1) + "%",
+    "Reflection 1 (" + words(S.refl[0]) + " words): " + S.refl[0].replace(/\s+/g, " ").trim(), "Reflection 2 (" + words(S.refl[1]) + " words): " + S.refl[1].replace(/\s+/g, " ").trim()]);
+  const code = hashStr("dragon|" + S.id1 + "|" + (S.mode === "pair" ? S.id2 : "") + "|" + Object.keys(S.done).length + "|" + words(S.refl[0]) + "|" + words(S.refl[1])).toString(36).toUpperCase();
+  return body.concat(["Verification code: " + code, "Game numbers on this ticket are for feedback. They are not a grade."]).join("\n"); }
+function buildTicket() { const r = $("#s" + (ST.length + 1));
+  r.innerHTML = '<div class="eyebrow">Last step · about 5 minutes</div><h2>Exit ticket</h2><p class="lede">Two short answers in your own words, at least 20 words each. ' + (S.mode === "pair" ? "Write them together. Each partner uploads the same ticket to Canvas." : "Then save the ticket and upload it to Canvas.") + '</p>' +
+    '<div class="grid2"><div class="card"><h3>1. The typo</h3><p>A friend says: “The typo made the difference between the groups bigger, so every test should be more convinced.” Explain what happened to the t test and to the permutation test, and why.</p><textarea id="r0" aria-label="Reflection 1"></textarea><div class="wc" id="w0"></div></div>' +
+    '<div class="card"><h3>2. Back to the garage</h3><p>The class result gave p ≈ 0.001 with both machines. What does that rule out about the 9.1-point gap, and what can it not tell you about the logic program?</p><textarea id="r1" aria-label="Reflection 2"></textarea><div class="wc" id="w1"></div></div></div>' +
+    '<div class="controls noprint"><button class="btn hot" id="mk" type="button">Make my ticket</button><button class="btn alt" id="dl" type="button" disabled>Download .txt</button><button class="btn alt" id="pr" type="button" disabled>Save as PDF</button><button class="btn alt" id="cp" type="button" disabled>Copy text</button><span id="tmsg" class="wc"></span></div><div id="ticket" hidden></div>';
+  [0, 1].forEach(i => { const t = $("#r" + i); t.value = S.refl[i]; const up = () => { S.refl[i] = t.value; save(); $("#w" + i).textContent = words(t.value) + " words" + (words(t.value) < 20 ? " (20 needed)" : ""); }; t.oninput = up; up(); });
+  const msg = m => { $("#tmsg").textContent = m; };
+  $("#mk").onclick = () => { if (words(S.refl[0]) < 20 || words(S.refl[1]) < 20) { msg("Both answers need at least 20 words."); return; } const t = $("#ticket"); t.hidden = false; t.textContent = ticketText(); ["dl", "pr", "cp"].forEach(k => { $("#" + k).disabled = false; }); msg("Ticket ready. Save it and upload the file to Canvas."); };
+  $("#dl").onclick = () => { try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([ticketText()], { type: "text/plain" })); a.download = "chance_lab_ticket_" + S.id1 + ".txt"; document.body.appendChild(a); a.click(); a.remove(); msg("If no file appeared, use Copy text and paste it into a .txt file."); } catch (e) { msg("Download is blocked here. Use Copy text."); } };
+  $("#pr").onclick = () => { try { window.print(); } catch (e) { msg("Printing is blocked here. Use Download or Copy text."); } };
+  $("#cp").onclick = () => { navigator.clipboard.writeText(ticketText()).then(() => msg("Copied."), () => msg("Copy is blocked here. Select the ticket text and copy it by hand.")); }; }
+
+/* ---------- boot ---------- */
+function init() { const tabs = $("#tabs"), main = $("main");
+  const mk = (i, label, id) => { const b = el("button", "tab", label); b.type = "button"; b.id = id; b.onclick = () => go(i); tabs.appendChild(b); const s = el("section", "station"); s.id = "s" + i; main.appendChild(s); };
+  mk(0, "Start", "tab0"); ST.forEach((st, i) => mk(i + 1, (i + 1) + " " + st.short, "tab" + (i + 1))); mk(ST.length + 1, "Ticket", "tabT");
+  buildGuide(); buildWelcome(); const keep = S.station; go(0); S.station = keep; save(); }
+window.addEventListener("DOMContentLoaded", init);
+
+"use strict";
+function tween(dur, step, done) { if (REDUCED) { step(1); if (done) done(); return; } const t0 = performance.now(); const f = now => { const t = Math.min(1, (now - t0) / dur); step(ease(t)); if (t < 1) requestAnimationFrame(f); else if (done) done(); }; requestAnimationFrame(f); }
+const btn = (id, label, cls) => '<button type="button" class="btn ' + (cls || "") + '" id="' + id + '">' + label + "</button>";
+
+/* =====================================================================  STATION 1: twelve rows */
+(function () {
+  let D, lab, sel = null, shuf = [], showAll = false, st, cv;
+  function make() { const r = mulberry(hashStr(S.id1 + "|rows")); let rows, obs, all, mx;
+    for (let tries = 0; tries < 5000; tries++) { const a = shuffle(CLASS[0].slice(), r).slice(0, 6), b = shuffle(CLASS[1].slice(), r).slice(0, 6); const d = (mean(a) - mean(b)) * PT;
+      rows = shuffle(a.map(v => ({ v, g: 0 })).concat(b.map(v => ({ v, g: 1 }))), r); const sorted = rows.map(x => x.v).sort((x, y) => y - x); mx = (mean(sorted.slice(0, 6)) - mean(sorted.slice(6))) * PT;
+      if (d >= 5 && d <= 14 && mx - d >= 4 && new Set(rows.map(x => x.v)).size >= 6) { obs = d; break; } }
+    all = []; const vals = rows.map(x => x.v), tot = vals.reduce((p, c) => p + c, 0);
+    for (let m = 0; m < 4096; m++) { let c = 0, s = 0; for (let i = 0; i < 12; i++) if (m >> i & 1) { c++; s += vals[i]; } if (c === 6) all.push((s / 6 - (tot - s) / 6) * PT); }
+    const far = all.filter(d => Math.abs(d) >= Math.abs(obs) - 1e-9).length, minAbs = Math.min.apply(null, all.map(Math.abs));
+    return { rows, obs, all, far, p: far / 924, max: mx, thr: Math.max(minAbs, 1.2) + .01 }; }
+  const cur = () => { const a = [], b = []; D.rows.forEach((x, i) => (lab[i] === 0 ? a : b).push(x.v)); return { a: mean(a) * PT, b: mean(b) * PT, d: (mean(a) - mean(b)) * PT }; };
+  function paint() { const c = cur();
+    document.querySelectorAll("#s1df .pill").forEach((p, i) => { p.className = "pill g" + lab[i] + (sel === i ? " sel" : ""); p.textContent = GN[lab[i]]; });
+    $("#s1a").textContent = sgn(c.a); $("#s1b").textContent = sgn(c.b); $("#s1d").textContent = sgn(c.d) + " points"; $("#s1n").textContent = shuf.length; $("#s1all").disabled = shuf.length < 10 && !isDone("s1d");
+    st.clear(); const vs = D.rows.map(x => x.v * PT), lo = Math.min.apply(null, vs) - 8, hi = Math.max.apply(null, vs) + 8, X = v => 130 + (v - lo) / (hi - lo) * 800;
+    st.text("The same 12 students as dots (change in points)", 70, 16, { align: "left", size: 13, color: C.muted });
+    [0, 1].forEach(g => { const y = 52 + g * 44; st.line(130, y + 12, 930, y + 12, C.line); st.text(GN[g], 120, y, { align: "right", size: 12, color: GC[g] }); const seen = {};
+      D.rows.forEach((x, i) => { if (lab[i] !== g) return; const k = seen[x.v] || 0; seen[x.v] = k + 1; st.dot(X(x.v * PT), y + 3 - k * 13, 6.5, GC[g], sel === i ? C.orange : null); });
+      const m = g === 0 ? c.a : c.b; st.line(X(m), y - 22, X(m), y + 14, C.orange, 3); });
+    for (let v = Math.ceil(lo / 10) * 10; v <= hi; v += 10) st.text(sgn(v, 0), X(v), 122, { size: 11, color: C.muted, bold: false });
+    const R = Math.ceil(D.max / 5) * 5 + 2, HX = v => 70 + (v + R) / (2 * R) * 860, base = 268, bw = 860 * (PT / 3) / (2 * R);
+    st.text(showAll ? "All 924 ways to hand out six PROLOF labels" : "Differences from your shuffles", 70, 150, { align: "left", size: 13, color: C.muted });
+    st.line(70, base + 1, 930, base + 1, C.muted); for (let v = -Math.floor(R / 5) * 5; v <= R; v += 5) { st.line(HX(v), base + 1, HX(v), base + 6, C.muted); st.text(sgn(v, 0), HX(v), base + 17, { size: 12, color: C.muted, bold: false }); }
+    const src = showAll ? D.all : shuf, cnt = {}; src.forEach(d => { const k = Math.round(d / (PT / 3)); cnt[k] = (cnt[k] || 0) + 1; }); const top = Math.max(1, Math.max.apply(null, Object.values(cnt).concat([0])));
+    Object.keys(cnt).forEach(k => { const d = k * PT / 3, n = cnt[k], far = showAll && Math.abs(d) >= Math.abs(D.obs) - 1e-9;
+      if (!showAll && top <= 9) for (let j = 0; j < n; j++) st.rect(HX(d) - bw / 2 + 1, base - (j + 1) * 9, bw - 2, 8, C.navy); else st.rect(HX(d) - bw / 2 + 1, base - 78 * n / top, bw - 2, 78 * n / top, far ? C.orange : C.navy); });
+    st.line(HX(D.obs), base - 96, HX(D.obs), base, C.orange, 2, [5, 4]); st.text("real labels: " + sgn(D.obs), HX(D.obs) + (D.obs > R * .5 ? -6 : 6), base - 90, { align: D.obs > R * .5 ? "right" : "left", size: 12, color: C.orange });
+    if (showAll) st.text(D.far + " of 924 are at least this far from zero (orange)", 70, 168, { align: "left", size: 13, color: C.orange }); }
+  const me = station({ key: "rows", short: "Twelve rows", title: "Twelve rows", mins: 7,
+    lede: "Every test in this lab starts from a dataframe with two columns. Here are 12 real change scores from the two classes: 6 students from the PROLOF class and 6 from the comparison class. The numbers are yours alone.",
+    pair: "One of you works the mouse and the other says a prediction out loud before every click. Swap seats at Station 2.",
+    build(m) { D = make(); lab = D.rows.map(x => x.g);
+      m.innerHTML = '<h3>Your dataframe</h3><div class="dfwrap"><table class="df" id="s1df"><thead><tr><th>row</th><th>change</th><th>class</th></tr></thead><tbody>' +
+        D.rows.map((x, i) => "<tr><td>" + (i + 1) + '</td><td class="v num">' + (x.v ? sgn(x.v * PT) : "0.0") + '</td><td><button type="button" class="pill" data-i="' + i + '"></button></td></tr>').join("") + "</tbody></table>" +
+        '<div class="sum"><div class="row"><span>mean change, PROLOF</span><b id="s1a"></b></div><div class="row"><span>mean change, comparison</span><b id="s1b"></b></div><div class="row" style="border:0"><span>difference</span></div><div class="big num" id="s1d"></div>' +
+        '<p style="font-size:.88rem;color:var(--muted)">With the real labels the difference is <b>' + sgn(D.obs) + '</b> points.<br>Shuffles so far: <b id="s1n">0</b></p><p style="font-size:.9rem">To swap by hand: click one label, then a label of the other class.</p></div></div>' +
+        '<div class="codeline">df$class &lt;- sample(df$class)   # shuffle one column, leave the other alone</div><canvas id="s1c" aria-label="Dot plot of the twelve students and histogram of shuffled differences"></canvas>' +
+        '<div class="controls">' + btn("s1sh", "Shuffle the class column", "hot") + btn("s1re", "Back to the real labels", "alt") + btn("s1all", "Show all 924 ways", "alt") + "</div>" +
+        why("Why? What is the change column?", "Each number is one student's October score minus September score on the 15 Discount problems, in percentage points. One problem is worth 6.7 points, so +13.3 means two more problems solved.");
+      st = Stage($("#s1c"), 300);
+      $("#s1df").onclick = e => { const p = e.target.closest(".pill"); if (!p) return; const i = +p.dataset.i; if (sel === null || sel === i) sel = sel === i ? null : i; else if (lab[sel] !== lab[i]) { const t = lab[sel]; lab[sel] = lab[i]; lab[i] = t; sel = null; } else sel = i; me.update(); };
+      $("#s1sh").onclick = () => { const r = mulberry((Math.random() * 1e9) | 0); lab = shuffle(lab.slice(), r); sel = null; shuf.push(cur().d); showAll = false; me.update(); };
+      $("#s1re").onclick = () => { lab = D.rows.map(x => x.g); sel = null; me.update(); };
+      $("#s1all").onclick = () => { showAll = true; S.rec.s1_diff = D.obs; save(); me.update(); }; },
+    update() { if (!st) return; paint(); const c = cur(), a = activeTask(me); if (!a) return;
+      const live = $("#s1live_" + a.id); if (live) live.textContent = "Current difference: " + sgn(c.d) + " points";
+      if (a.id === "s1b" && c.d >= D.max - 1e-6) complete("s1b", "That is the largest possible difference: <b>" + sgn(D.max) + " points</b>. You got it by giving the six highest changes the PROLOF label. Labels alone can manufacture a big gap.");
+      if (a.id === "s1c" && Math.abs(c.d) <= D.thr) complete("s1c", "Same 12 numbers, and now the gap is " + sgn(c.d) + " points. The change column never moved. Only the labels did.");
+      if (a.id === "s1d" && shuf.length >= 10) complete("s1d", "Ten shuffles, ten differences that chance alone produced. Now press <b>Show all 924 ways</b> on the machine.");
+    } });
+  task(me, "s1a", "Predict before you touch anything", b => { b.innerHTML = "<p>Suppose the logic program did nothing at all. Which column could be rearranged without changing anything real?</p>";
+    mcq(b, "s1a", [{ t: "The change column", fb: "Each change belongs to a student. It happened whatever the label says. Try again." }, { t: "The class column", ok: 1, fb: "Yes. If the program did nothing, the label PROLOF or comparison is only a sticker on a student. That idea is the " + term("null", "null hypothesis") + " of the test." }, { t: "Both columns", fb: "Only one column is arbitrary under the no-effect idea. Try again." }]); });
+  task(me, "s1b", "Cheat on purpose: make the gap as large as you can", b => { b.innerHTML = '<p>Swap labels by hand until the difference cannot get any larger.</p><p class="mono" id="s1live_s1b"></p>' + why("Hint", "Which six students should carry the PROLOF label to push its mean as high as possible?"); });
+  task(me, "s1c", "Now erase the gap", b => { b.innerHTML = '<p>Swap labels until the difference is within about one point of zero.</p><p class="mono" id="s1live_s1c"></p>'; });
+  task(me, "s1d", "Let chance do the swapping", b => { b.innerHTML = "<p>Press <b>Shuffle the class column</b> 10 times. Each shuffle drops one block into the histogram. Say a guess out loud before each press: above or below the real difference?</p>"; });
+  task(me, "s1e", "Count every possible world", b => { b.innerHTML = "<p>Press <b>Show all 924 ways</b>. With 12 students there are only 924 ways to hand out six PROLOF labels, so no sampling is needed. The orange bars are the splits at least as far from zero as the real one. Type the " + term("pvalue", "p-value") + ": orange splits divided by 924.</p>";
+    numq(b, "s1e", { label: "p-value", rec: "s1_p", check: v => Math.abs(v - D.p) <= .0015, ok: () => "Correct: " + D.far + " / 924 = <b>" + D.p.toFixed(3) + "</b>. This is an exact " + term("perm", "permutation test") + ", the same idea as the six mice in the lecture (20 splits).", hint: () => "Divide the orange count shown above the histogram by 924 and keep three decimals.", answer: () => D.p.toFixed(3) }); });
+  task(me, "s1f", "Verdict for twelve students", b => { b.innerHTML = "<p>At the usual .05 level, can chance be ruled out as an explanation for the gap in <i>your</i> 12 rows?</p>"; const sig = () => D.p < .05;
+    mcq(b, "s1f", [{ t: "Yes. Chance rarely produces a gap this large.", get ok() { return sig(); }, get fb() { return sig() ? "Right for your rows: p = " + D.p.toFixed(3) + " is below .05. Most classmates got a larger p with their 12 rows, because 12 students carry little information. Station 2 uses all 285." : "Check your p-value: " + D.p.toFixed(3) + " is not below .05."; } },
+      { t: "No. Shuffled labels produce a gap this large fairly often.", get ok() { return !sig(); }, get fb() { return !sig() ? "Right: p = " + D.p.toFixed(3) + ". A gap of " + sgn(D.obs) + " points looks large, but with 12 students chance produces it often. The cure is more data. Station 2 uses all 285." : "Check your p-value: " + D.p.toFixed(3) + " is below .05."; } }]); });
+})();
+
+/* =====================================================================  STATION 2: the shuffle machine */
+const VALS = CLASS[0].concat(CLASS[1]), NA = CLASS[0].length, NB = CLASS[1].length, NALL = VALS.length;
+const REAL = VALS.map((v, i) => i < NA ? 0 : 1), ORD = VALS.map((v, i) => i).sort((a, b) => VALS[a] - VALS[b]);
+const OBS = (mean(CLASS[0]) - mean(CLASS[1])) * PT, TOTAL = VALS.reduce((a, b) => a + b, 0);
+function rowsLayout(assign, x0, x1, ba, bb, r, ncol) { const pos = new Array(NALL); [0, 1].forEach(g => { const idx = ORD.filter(i => assign[i] === g), p = stackPos(idx.map(i => VALS[i]), x0, x1, g ? bb : ba, r, ncol); idx.forEach((i, k) => { pos[i] = p[k]; }); }); return pos; }
+const diffOf = assign => { let s = 0; for (let i = 0; i < NALL; i++) if (assign[i] === 0) s += VALS[i]; return (s / NA - (TOTAL - s) / NB) * PT; };
+(function () {
+  const X0 = 60, X1 = 940, BA = 150, BB = 292, R = 3.4, NC = 4, LO = -14, HI = 14, BIN = .5, HB = 590, HM = 150, MAXN = 10000;
+  let st, pos, cols, assign = REAL.slice(), phase = "real", busy = false, diffs = new Float64Array(MAXN), n = 0, manual = 0, compare = false, marker = OBS, lastD = null, drag = false, rng = mulberry(20261203);
+  const POOLPOS = (() => { const p = stackPos(ORD.map(i => VALS[i]), X0, X1, BB, R, NC), out = new Array(NALL); ORD.forEach((i, k) => { out[i] = p[k]; }); return out; })();
+  const farOf = m => { let k = 0; for (let i = 0; i < n; i++) if (Math.abs(diffs[i]) >= Math.abs(m) - 1e-9) k++; return k; };
+  function draw() { st.clear(); const pooled = phase === "pool";
+    st.text(phase === "real" ? "PROLOF class (" + NA + " students), real labels" : pooled ? "" : "“PROLOF” label, dealt at random (" + NA + ")", X0, 30, { align: "left", color: C.navy, size: 15 });
+    st.text(phase === "real" ? "Comparison class (" + NB + " students), real labels" : pooled ? "One pile: " + NALL + " students, no labels" : "“Comparison” label, dealt at random (" + NB + ")", X0, pooled ? 150 : 178, { align: "left", color: pooled ? C.muted : C.teal, size: 15 });
+    if (!pooled) stackAxis(st, X0, X1, BA, false); stackAxis(st, X0, X1, BB, true);
+    for (let i = 0; i < NALL; i++) st.dot(pos[i][0], pos[i][1], R, cols[i]);
+    if (!pooled && !busy) { const a = [], b = []; assign.forEach((g, i) => (g ? b : a).push(VALS[i])); const ma = mean(a) * PT, mb = mean(b) * PT; st.line(xOfPoints(ma, X0, X1), BA - 80, xOfPoints(ma, X0, X1), BA + 2, C.orange, 3); st.line(xOfPoints(mb, X0, X1), BB - 80, xOfPoints(mb, X0, X1), BB + 2, C.orange, 3);
+      st.text((phase === "real" ? "Real difference in mean change: " : "This shuffle: ") + sgn(ma - mb) + " points", X1, 30, { align: "right", color: C.orange, size: 16 }); }
+    st.text("change in score (percentage points)", (X0 + X1) / 2, BB + 32, { size: 12, color: C.muted, bold: false });
+    st.text(compare ? n.toLocaleString() + " shuffled differences" : "Differences produced by shuffled labels: " + n.toLocaleString(), X0, 372, { align: "left", size: 14, color: C.muted });
+    const HX = drawHist(st, { values: diffs, n, lo: LO, hi: HI, bin: BIN, x0: X0, x1: X1, base: HB, hmax: HM, color: C.navy, step: 2, minTop: 6, unit: "difference in mean change (points)", hl: compare ? m => Math.abs(m) >= Math.abs(marker) : null });
+    if (lastD != null && n < 60) st.dot(HX(lastD), HB - HM - 8, 5, C.orange);
+    if (compare) { const k = farOf(marker), p = (k + 1) / (n + 1); st.line(HX(marker), HB - HM - 20, HX(marker), HB, C.orange, 2.5, [6, 4]); st.dot(HX(marker), HB - HM - 20, 8, C.orange);
+      const right = marker < 4; st.text("marker: " + sgn(marker) + " points  ↔ drag me", HX(marker) + (right ? 14 : -14), HB - HM - 20, { align: right ? "left" : "right", color: C.orange, size: 14 });
+      st.text(k.toLocaleString() + " are at least this far from zero", X1, 372, { align: "right", color: C.orange, size: 14 }); st.text("(" + k + " + 1) / (" + n + " + 1): " + peq(p), X1, 394, { align: "right", color: C.orange, size: 14, mono: true });
+      if (p >= .03 && p <= .07) st.text("p is close to .05 here", HX(marker) + (right ? -14 : 14), HB - HM - 20, { align: right ? "right" : "left", color: C.teal, size: 14 }); }
+    $("#s2r").textContent = n.toLocaleString() + " shuffles"; }
+  function setBtns() { $("#s2peel").disabled = busy || phase === "pool"; $("#s2deal").disabled = busy || phase !== "pool"; const lock = manual < 3 && !isDone("s2b"); $("#s2h").disabled = busy || lock || n >= MAXN; $("#s2full").disabled = busy || lock || n >= MAXN; $("#s2empty").disabled = busy || n === 0; $("#s2l").disabled = $("#s2rr").disabled = !compare; $("#s2cmp").disabled = n < MAXN; $("#s2reset").disabled = !compare; }
+  function peel(done) { busy = true; setBtns(); const p0 = pos.map(p => p.slice()), g0 = assign.slice(); tween(650, t => { for (let i = 0; i < NALL; i++) { pos[i] = [p0[i][0] + (POOLPOS[i][0] - p0[i][0]) * t, p0[i][1] + (POOLPOS[i][1] - p0[i][1]) * t]; cols[i] = mixc(GC[g0[i]], C.pool, t); } phase = t > .5 ? "pool" : phase; draw(); }, () => { phase = "pool"; busy = false; setBtns(); draw(); if (done) done(); }); }
+  function deal() { busy = true; setBtns(); assign = shuffle(REAL.slice(), rng); const to = rowsLayout(assign, X0, X1, BA, BB, R, NC), p0 = pos.map(p => p.slice()); phase = "dealt";
+    tween(850, t => { for (let i = 0; i < NALL; i++) { pos[i] = [p0[i][0] + (to[i][0] - p0[i][0]) * t, p0[i][1] + (to[i][1] - p0[i][1]) * t]; cols[i] = mixc(C.pool, GC[assign[i]], Math.min(1, t * 2)); } draw(); },
+      () => { busy = false; lastD = diffOf(assign); if (n < MAXN) diffs[n++] = lastD; manual++; setBtns(); draw(); me.update(); }); }
+  function fast(target) { busy = true; setBtns(); const per = Math.max(1, Math.ceil((target - n) / 45)), a = REAL.slice();
+    const f = () => { for (let j = 0; j < per && n < target; j++) { shuffle(a, rng); diffs[n++] = diffOf(a); } assign = a.slice(); pos = rowsLayout(assign, X0, X1, BA, BB, R, NC); cols = assign.map(g => GC[g]); phase = "dealt"; lastD = null; draw(); if (n < target) requestAnimationFrame(f); else { busy = false; setBtns(); draw(); me.update(); } }; requestAnimationFrame(f); }
+  const me = station({ key: "shuffle", short: "Shuffle", title: "The Shuffle Machine", mins: 9,
+    lede: "Now the whole class: 285 students, 155 in the PROLOF class and 130 in the comparison class. The real difference in mean change is 9.1 points. The machine does what you did by hand in Station 1, thousands of times.",
+    pair: "Swap seats now. The new driver runs the machine. The navigator reads each task out loud and keeps the answer.",
+    build(m) { m.innerHTML = '<canvas id="s2c" aria-label="Shuffle machine: dots for 285 students and a histogram of shuffled differences"></canvas><div class="controls">' + btn("s2peel", "1. Peel off the labels", "hot") + btn("s2deal", "2. Deal the labels at random", "hot") + btn("s2h", "+100 shuffles", "alt") + btn("s2full", "Run to 10,000", "alt") + btn("s2cmp", "Compare with the real 9.1", "alt") + btn("s2l", "◀ marker", "alt") + btn("s2rr", "marker ▶", "alt") + btn("s2reset", "Marker back to 9.1", "alt") + btn("s2empty", "Empty the machine", "alt") + '<span class="readout" id="s2r"></span></div>' +
+        '<div class="codeline">shuffled &lt;- sample(df$class)\ndiff &lt;- mean(df$change[shuffled == "PROLOF"]) - mean(df$change[shuffled == "comparison"])</div>' +
+        why("Why? What is the machine assuming?", "It assumes the " + term("null", "null hypothesis") + ": the program made no difference, so each student would have the same change score under either label. If that is true, every way of dealing 155 PROLOF labels is as likely as the real one. The histogram shows what such a world produces. It is called the " + term("nulldist", "null distribution") + ".");
+      st = Stage($("#s2c"), 640); pos = rowsLayout(assign, X0, X1, BA, BB, R, NC); cols = assign.map(g => GC[g]);
+      $("#s2peel").onclick = () => peel(); $("#s2deal").onclick = deal; $("#s2h").onclick = () => fast(Math.min(MAXN, n + 100)); $("#s2full").onclick = () => fast(MAXN);
+      $("#s2cmp").onclick = () => { compare = true; marker = OBS; setBtns(); draw(); me.update(); }; $("#s2reset").onclick = () => { marker = OBS; draw(); }; const nudge = d => { marker = Math.max(-13.5, Math.min(13.5, Math.round((marker + d) * 10) / 10)); draw(); me.update(); }; $("#s2l").onclick = () => nudge(-.1); $("#s2rr").onclick = () => nudge(.1);
+      $("#s2empty").onclick = () => { if (busy) return; n = 0; compare = false; marker = OBS; lastD = null; setBtns(); draw(); };
+      const c = $("#s2c"), mv = e => { const [x] = st.px(e); marker = Math.max(-13.5, Math.min(13.5, Math.round((LO + (x - X0) / (X1 - X0) * (HI - LO)) * 10) / 10)); draw(); };
+      c.onpointerdown = e => { const [, y] = st.px(e); if (compare && y > 400) { drag = true; c.setPointerCapture(e.pointerId); mv(e); } }; c.onpointermove = e => { if (drag) mv(e); }; c.onpointerup = () => { if (drag) { drag = false; me.update(); } };
+      c.tabIndex = 0; c.onkeydown = e => { if (!compare) return; if (e.key === "ArrowLeft" || e.key === "ArrowRight") { marker = Math.max(-13.5, Math.min(13.5, Math.round((marker + (e.key === "ArrowLeft" ? -.1 : .1)) * 10) / 10)); draw(); me.update(); e.preventDefault(); } };
+      setBtns(); draw(); },
+    show() { if (st) draw(); },
+    update() { if (!st) return; const a = activeTask(me); if (!a) return;
+      if (a.id === "s2b" && manual >= 3) complete("s2b", "Three shuffles, three differences near zero. The fast buttons are unlocked.");
+      if (a.id === "s2c" && n >= MAXN) complete("s2c", "10,000 worlds in which the labels mean nothing. Now press <b>Compare with the real 9.1</b>. The slow buttons still work if you want to watch more shuffles.");
+      if (a.id === "s2f" && compare && !drag) { const p = (farOf(marker) + 1) / (n + 1); if (p >= .03 && p <= .07 && Math.abs(marker - OBS) > .5) { S.rec.s2_gap = Math.abs(marker); complete("s2f", "A gap of about <b>" + Math.abs(marker).toFixed(1) + " points</b> is where p crosses .05 with 285 students. The real gap, 9.1, is far beyond it."); } } } });
+  task(me, "s2a", "Predict the pile", b => { b.innerHTML = "<p>If labels are dealt at random again and again, where will the differences pile up?</p>";
+    mcq(b, "s2a", [{ t: "Around +9.1, the real difference", fb: "Random labels do not know who was in which class, so they cannot reproduce the real gap on average. Try again." }, { t: "Around 0", ok: 1, fb: "Yes. A random deal gives both piles a similar mix of students, so the two means land close to each other." }, { t: "Anywhere, with no pattern", fb: "Each shuffle is random, but many shuffles form a very regular pile. Try again." }]); });
+  task(me, "s2b", "Three slow shuffles", b => { b.innerHTML = "<p>Press <b>Peel off the labels</b>, then <b>Deal the labels at random</b>. Watch where the two orange mean lines land. Do it three times.</p>"; });
+  task(me, "s2c", "Fill the machine", b => { b.innerHTML = "<p>Press <b>+100 shuffles</b> once and watch the shape appear, then <b>Run to 10,000</b>.</p>"; });
+  task(me, "s2d", "Compute the p-value", b => { b.innerHTML = "<p>Press <b>Compare with the real 9.1</b>. The machine counts the shuffles at least as far from zero as 9.1, on either side. Type the " + term("pvalue", "p-value") + ": (count + 1) / (10,000 + 1).</p>" + why("Why the + 1?", "The real arrangement is itself one of the possible deals, so it is counted on top and bottom. The p-value can then never be exactly zero.");
+    numq(b, "s2d", { label: "p-value", rec: "s2_p", check: v => Math.abs(v - (farOf(OBS) + 1) / (n + 1)) <= .00026 && compare && n >= MAXN, ok: () => "Correct: p = <b>" + ((farOf(OBS) + 1) / (n + 1)).toFixed(4) + "</b>. The lecture got 0.0009 with 99,999 shuffles. Yours differs a little because your shuffles are different.", hint: () => "Read the orange count above the histogram, add 1, divide by 10,001. Keep four decimals.", answer: () => ((farOf(OBS) + 1) / (n + 1)).toFixed(4) }); });
+  task(me, "s2e", "Say what p means", b => { b.innerHTML = "<p>Which sentence is a correct reading of that p-value?</p>";
+    mcq(b, "s2e", [{ t: "There is about a 0.1% chance that the program does not work.", fb: "A p-value is computed by assuming the program does nothing. It cannot be the probability of that assumption. Try again." }, { t: "If labels were only stickers, a gap of 9.1 points or more would show up in about 1 of every 1,000 deals.", ok: 1, fb: "Yes. The p-value describes how surprising the data are in a world with no effect. It says nothing yet about why the classes differ." }, { t: "99.9% of students improved because of the program.", fb: "The test is about the difference between two class means, not about individual students. Try again." }]); });
+  task(me, "s2f", "How big must a gap be?", b => { b.innerHTML = "<p>Move the orange marker toward the middle of the histogram: drag it, press the two <b>marker</b> buttons, or use the arrow keys. Stop anywhere the p-value is between .03 and .07. A teal note appears next to the marker when it is there.</p>" + why("Why? What does this show?", "With 285 students, chance rarely produces a gap beyond about 5 points. With only 12 students in Station 1, far larger gaps were common. More data makes the " + term("nulldist", "null distribution") + " narrower."); });
+})();
+
+/* =====================================================================  STATION 3: the bootstrap machine */
+(function () {
+  const LX0 = 40, LX1 = 480, RX0 = 520, RX1 = 960, BA = 170, BB = 322, R = 2.6, NC = 2, LO = -6, HI = 24, BIN = .5, HB = 590, HM = 140, MAXN = 10000;
+  const LPOS = rowsLayout(REAL, LX0, LX1, BA, BB, R, NC);
+  let mk = 0, drag3 = false, st, res = [[], []], cnt = new Uint16Array(NALL), full = false, busy = false, fly = null, diffs = new Float64Array(MAXN), n = 0, manual = 0, finished = 0, rng = mulberry(20261204), lastD = null, le0 = 0;
+  const idxOf = g => g === 0 ? Math.floor(rng() * NA) : NA + Math.floor(rng() * NB);
+  const rpos = g => stackPos(res[g].map(i => VALS[i]), RX0, RX1, g ? BB : BA, R, NC);
+  function draw() { st.clear();
+    st.text("THE REAL CLASSES", LX0, 22, { align: "left", size: 13, color: C.muted }); st.text("ONE BOOTSTRAP RESAMPLE", RX0, 22, { align: "left", size: 13, color: C.orange });
+    st.text("PROLOF class (" + NA + ")", LX0, 44, { align: "left", size: 13, color: C.navy }); st.text("Comparison class (" + NB + ")", LX0, 200, { align: "left", size: 13, color: C.teal });
+    st.text(res[0].length + " of " + NA + " draws from the PROLOF class", RX0, 44, { align: "left", size: 13, color: C.navy }); st.text(res[1].length + " of " + NB + " draws from the comparison class", RX0, 200, { align: "left", size: 13, color: C.teal });
+    st.line(500, 34, 500, 345, C.line);
+    [[LX0, LX1], [RX0, RX1]].forEach(([a, b]) => { stackAxis(st, a, b, BA, false); stackAxis(st, a, b, BB, true); });
+    const some = res[0].length + res[1].length > 0;
+    for (let i = 0; i < NALL; i++) { const g = REAL[i]; st.g.globalAlpha = full && cnt[i] === 0 ? .25 : 1; st.dot(LPOS[i][0], LPOS[i][1], R, GC[g], some && cnt[i] >= 2 ? C.orange : null); } st.g.globalAlpha = 1;
+    [0, 1].forEach(g => { const p = rpos(g), hide = fly && fly.g === g ? p.length - 1 : -1; for (let k = 0; k < p.length; k++) if (k !== hide) st.dot(p[k][0], p[k][1], R, GC[g]); });
+    if (fly) { st.dot(fly.x, fly.y, 6, GC[fly.g], C.orange); st.dot(fly.sx, fly.sy, 7, "rgba(0,0,0,0)", C.orange); if (fly.again) st.text("drawn again!", fly.sx + 12, fly.sy - 12, { align: "left", size: 13, color: C.orange }); }
+    if (full) { const twice = cnt.reduce((a, c) => a + (c >= 2 ? 1 : 0), 0), never = cnt.reduce((a, c) => a + (c === 0 ? 1 : 0), 0); const ma = mean(res[0].map(i => VALS[i])) * PT, mb = mean(res[1].map(i => VALS[i])) * PT;
+      st.line(xOfPoints(ma, RX0, RX1), BA - 70, xOfPoints(ma, RX0, RX1), BA + 2, C.orange, 3); st.line(xOfPoints(mb, RX0, RX1), BB - 70, xOfPoints(mb, RX0, RX1), BB + 2, C.orange, 3);
+      st.text("This resample: " + sgn(ma - mb) + " points", RX1, 368, { align: "right", size: 14, color: C.orange });
+      st.text("drawn twice or more (ring): " + twice + "   ·   never drawn (faded): " + never + " of " + NALL + " = " + Math.round(100 * never / NALL) + "%", LX0, 368, { align: "left", size: 13, color: C.muted }); }
+    st.text(n >= 1000 ? n.toLocaleString() + " resampled differences" : "Differences from bootstrap resamples: " + n.toLocaleString(), LX0, 390, { align: "left", size: 14, color: C.muted });
+    const HX = drawHist(st, { values: diffs, n, lo: LO, hi: HI, bin: BIN, x0: 60, x1: 940, base: HB, hmax: HM, color: C.teal, step: 2, minTop: 6, unit: "difference in mean change (points)", hl: m => m <= mk });
+    st.line(HX(mk), HB - HM - 8, HX(mk), HB, C.orange, 2.5, [6, 4]); if (n >= 1000) st.dot(HX(mk), HB - HM - 8, 7, C.orange); st.text(mk === 0 ? "zero = no difference" : "line at " + sgn(mk), HX(mk) - 12, HB - HM - 6, { align: "right", size: 13, color: C.orange });
+    if (lastD != null && n < 60) st.dot(HX(lastD), HB - HM - 8, 5, C.orange);
+    if (n >= 1000) { const s = Array.from(diffs.subarray(0, n)).sort((a, b) => a - b), q1 = quantile(s, .025), q2 = quantile(s, .975); st.line(HX(q1), HB - HM - 26, HX(q2), HB - HM - 26, C.navy, 3); st.line(HX(q1), HB - HM - 32, HX(q1), HB - HM - 20, C.navy, 3); st.line(HX(q2), HB - HM - 32, HX(q2), HB - HM - 20, C.navy, 3);
+      st.text("middle 95% of resamples: " + q1.toFixed(1) + " to " + q2.toFixed(1), (HX(q1) + HX(q2)) / 2, HB - HM - 42, { size: 13, color: C.navy });
+      let k = le0; if (mk !== 0) { k = 0; for (let i = 0; i < n; i++) if (diffs[i] <= mk) k++; } st.text(k.toLocaleString() + " of " + n.toLocaleString() + " resamples are at or below " + (mk === 0 ? "zero" : sgn(mk)), 940, 390, { align: "right", size: 14, color: C.orange }); }
+    $("#s3r").textContent = n.toLocaleString() + " resamples"; }
+  function setBtns() { const lock = finished < 1 && !isDone("s3b"); $("#s3one").disabled = busy || full; $("#s3fin").disabled = busy || full; $("#s3new").disabled = busy || !full; $("#s3h").disabled = busy || lock || n >= MAXN; $("#s3full").disabled = busy || lock || n >= MAXN; $("#s3empty").disabled = busy || n === 0; $("#s3zero").disabled = mk === 0; }
+  function record() { full = true; lastD = (mean(res[0].map(i => VALS[i])) - mean(res[1].map(i => VALS[i]))) * PT; if (n < MAXN) { diffs[n++] = lastD; if (lastD <= 0) le0++; } finished++; }
+  function clear() { res = [[], []]; cnt = new Uint16Array(NALL); full = false; }
+  function one() { const g = res[0].length < NA ? 0 : 1, i = idxOf(g); res[g].push(i); cnt[i]++; manual++; const p = rpos(g), to = p[p.length - 1]; busy = true; setBtns(); fly = { g, sx: LPOS[i][0], sy: LPOS[i][1], x: LPOS[i][0], y: LPOS[i][1], again: cnt[i] >= 2 };
+    tween(520, t => { fly.x = fly.sx + (to[0] - fly.sx) * t; fly.y = fly.sy + (to[1] - fly.sy) * t; draw(); }, () => { fly = null; busy = false; if (res[0].length === NA && res[1].length === NB) record(); setBtns(); draw(); me.update(); }); }
+  function finish() { while (res[0].length < NA) { const i = idxOf(0); res[0].push(i); cnt[i]++; } while (res[1].length < NB) { const i = idxOf(1); res[1].push(i); cnt[i]++; } record(); setBtns(); draw(); me.update(); }
+  function fast(target) { busy = true; setBtns(); const per = Math.max(1, Math.ceil((target - n) / 45));
+    const f = () => { for (let j = 0; j < per && n < target; j++) { let sa = 0, sb = 0; const last = j === per - 1 || n === target - 1; if (last) clear(); for (let k = 0; k < NA; k++) { const i = idxOf(0); sa += VALS[i]; if (last) { res[0].push(i); cnt[i]++; } } for (let k = 0; k < NB; k++) { const i = idxOf(1); sb += VALS[i]; if (last) { res[1].push(i); cnt[i]++; } } const d = (sa / NA - sb / NB) * PT; diffs[n++] = d; if (d <= 0) le0++; if (last) full = true; }
+      lastD = null; draw(); if (n < target) requestAnimationFrame(f); else { busy = false; setBtns(); draw(); me.update(); } }; requestAnimationFrame(f); }
+  const me = station({ key: "boot", short: "Bootstrap", title: "The Bootstrap Machine", mins: 9,
+    lede: "A second route to the same question. This machine never shuffles a label. It treats each class as its own best picture of the students it came from, and redraws each class from itself, with replacement.",
+    pair: "Same seats as Station 2. Before each fast run, the navigator predicts where the pile will be.",
+    build(m) { m.innerHTML = '<canvas id="s3c" aria-label="Bootstrap machine: the real classes, one resample, and a histogram of resampled differences"></canvas><div class="controls">' + btn("s3one", "Draw one student", "hot") + btn("s3fin", "Finish this resample", "hot") + btn("s3new", "Start a new resample", "alt") + btn("s3h", "+100 resamples", "alt") + btn("s3full", "Run to 10,000", "alt") + btn("s3zero", "Line back to zero", "alt") + btn("s3empty", "Empty the machine", "alt") + '<span class="readout" id="s3r"></span></div>' +
+        '<div class="codeline">a &lt;- sample(change[class == "PROLOF"], replace = TRUE)\nb &lt;- sample(change[class == "comparison"], replace = TRUE)\ndiff &lt;- mean(a) - mean(b)</div>' +
+        why("Why? What does “with replacement” do?", "After a student is drawn, the student goes back into the class and can be drawn again. A resample has the same size as the class, but some students appear two or three times and about a third do not appear at all. That is how the " + term("boot", "bootstrap") + " imitates drawing a fresh class from the same kind of students.");
+      st = Stage($("#s3c"), 640); $("#s3one").onclick = one; $("#s3fin").onclick = finish; $("#s3new").onclick = () => { clear(); setBtns(); draw(); }; $("#s3h").onclick = () => fast(Math.min(MAXN, n + 100)); $("#s3full").onclick = () => fast(MAXN);
+      $("#s3empty").onclick = () => { if (busy) return; n = 0; le0 = 0; lastD = null; mk = 0; setBtns(); draw(); }; $("#s3zero").onclick = () => { mk = 0; setBtns(); draw(); };
+      const c3 = $("#s3c"), mv3 = e => { const [x] = st.px(e); mk = Math.max(LO + .5, Math.min(HI - .5, Math.round((LO + (x - 60) / 880 * (HI - LO)) * 10) / 10)); if (Math.abs(mk) < .15) mk = 0; draw(); };
+      c3.onpointerdown = e => { const [, y] = st.px(e); if (n >= 1000 && y > 420 && !busy) { drag3 = true; c3.setPointerCapture(e.pointerId); mv3(e); } }; c3.onpointermove = e => { if (drag3) mv3(e); }; c3.onpointerup = () => { if (drag3) { drag3 = false; setBtns(); } };
+      setBtns(); draw(); },
+    show() { if (st) draw(); },
+    update() { if (!st) return; const a = activeTask(me); if (!a) return;
+      if (a.id === "s3b" && manual >= 5 && finished >= 1) complete("s3b", "One resample done. Look at the left side: orange rings mark students drawn more than once, faded dots were never drawn.");
+      if (a.id === "s3d" && n >= MAXN) complete("s3d", "10,000 resampled differences. The pile sits around the real difference, and the question is how much of it reaches zero."); } });
+  const pv = () => Math.min(1, 2 * (le0 + 1) / (n + 1));
+  task(me, "s3a", "Predict the pile", b => { b.innerHTML = "<p>The labels stay where they are and each class is redrawn from itself. Where will the resampled differences pile up?</p>";
+    mcq(b, "s3a", [{ t: "Around 0, as in the Shuffle Machine", fb: "The Shuffle Machine erased the labels, which erased the gap. This machine keeps the labels. Try again." }, { t: "Around +9.1, the real difference", ok: 1, fb: "Yes. Each resample is a slightly different version of the real classes, so its difference wobbles around the real 9.1." }, { t: "Around +18", fb: "Resampling does not double anything. Try again." }]); });
+  task(me, "s3b", "Draw by hand", b => { b.innerHTML = "<p>Press <b>Draw one student</b> at least 5 times and watch each copy fly across. Then press <b>Finish this resample</b>. If the resample is already full, start a new one first.</p>"; });
+  task(me, "s3c", "Who got left out?", b => { b.innerHTML = "<p>Read the gray line under the dots. About what share of the 285 students was never drawn in your resample?</p>";
+    mcq(b, "s3c", [{ t: "About 5%", fb: "Read the percentage at the end of the gray line. Try again." }, { t: "About 37%", ok: 1, fb: "Yes, a little over a third, every time. Drawing with replacement always leaves out about 37% and uses others more than once. That is what makes each resample different." }, { t: "About 63%", fb: "That is the share that <i>was</i> drawn at least once. Try again." }]); });
+  task(me, "s3d", "Fill the machine", b => { b.innerHTML = "<p>Press <b>+100 resamples</b>, then <b>Run to 10,000</b>.</p>"; });
+  task(me, "s3e", "Compute the p-value", b => { b.innerHTML = "<p>The orange count is the number of resamples at or below zero. Type the two-sided p-value: 2 × (count + 1) / (10,000 + 1).</p>" + why("Why compare with zero?", "The " + term("boottest", "bootstrap test") + " asks: among all the versions of these classes that the data make plausible, how often does the gap vanish or reverse? If that almost never happens, “no difference” is a poor description of the data. Doubling makes the test two-sided, like the shuffle test.");
+    numq(b, "s3e", { label: "p-value", rec: "s3_p", check: v => n >= MAXN && Math.abs(v - pv()) <= .00026, ok: () => "Correct: p = <b>" + pv().toFixed(4) + "</b>. The lecture got 0.0010. Two different machines, the same conclusion.", hint: () => "With the orange line at zero, take the orange count above the histogram, add 1, multiply by 2, divide by 10,001. Keep four decimals.", answer: () => pv().toFixed(4) }); });
+  task(me, "s3f", "Read the interval", b => { b.innerHTML = "<p>The navy bracket covers the middle 95% of the resampled differences. What does it add to the p-value?</p><p>To explore: drag the orange line along the histogram. The count shows how many resamples fall at or below any value you choose.</p>";
+    mcq(b, "s3f", [{ t: "Nothing. It repeats the p-value.", fb: "The p-value answers a yes-or-no question about zero. The bracket says something more. Try again." }, { t: "A range of plausible sizes for the gap, and zero is not in it.", ok: 1, fb: "Yes. This is the 95% " + term("ci", "bootstrap percentile interval") + " from Week 13. It excludes zero, which agrees with the small p-value, and it also shows that the gap could plausibly be about 4 points or about 15." }, { t: "The range that holds 95% of the students' change scores.", fb: "The bracket is about differences between class means across resamples, not about individual students. Try again." }]); });
+})();
+
+/* =====================================================================  STATION 4: break the t test */
+(function () {
+  let rows, st, mp, mb, stat = "mean", sel = -1, drag = false, lo = 70, hi = 400, last = [], T, P, B, pending = false;
+  const orig = () => JACK[0].map(v => ({ v, g: 0, ov: v, og: 0 })).concat(JACK[1].map(v => ({ v, g: 1, ov: v, og: 1 })));
+  const grp = g => rows.filter(r => r.g === g).map(r => r.v), changed = () => rows.filter(r => r.v !== r.ov || r.g !== r.og);
+  const BK = 135, X = v => v <= BK ? 50 + (v - lo) / (BK - lo) * 640 : 720 + (v - BK) / (hi - BK) * 230, inv = x => x <= 690 ? lo + (x - 50) / 640 * (BK - lo) : x < 720 ? BK : BK + (x - 720) / 230 * (hi - BK);
+  function compute(Rn) { const A = grp(0), Bv = grp(1); if (A.length < 3 || Bv.length < 3) return false; T = welch(A, Bv); const f = STAT[stat]; P = permTest(A.slice(), Bv.slice(), f, Rn, mulberry(777)); B = bootTest(A, Bv, f, Rn, mulberry(778)); return true; }
+  function fit(anim) { const vs = rows.map(r => r.v), tl = Math.min(70, Math.min.apply(null, vs) - 6), th = Math.max(400, Math.max.apply(null, vs) * 1.06), l0 = lo, h0 = hi; if (!anim) { lo = tl; hi = th; return; } tween(350, t => { lo = l0 + (tl - l0) * t; hi = h0 + (th - h0) * t; draw(); }); }
+  function draw() { st.clear(); const bases = [128, 268], r = 5.5; last = []; st.rect(705, 22, 245, 262, C.pale, .6); st.text("far-off values (compressed scale)", 828, 12, { size: 11, color: C.muted, bold: false }); st.text("//", 705, 269, { size: 16, color: C.muted });
+    [0, 1].forEach(g => { const base = bases[g], idx = rows.map((x, i) => i).filter(i => rows[i].g === g).sort((a, b) => rows[a].v - rows[b].v), lv = [], vals = idx.map(i => rows[i].v), m = mean(vals), s = sd(vals);
+      st.line(50, base + 1, 950, base + 1, C.line); { const xa = Math.max(50, X(Math.max(m - s, lo))), xb = Math.min(950, X(m + s)); st.rect(xa, base + 6, xb - xa, 7, GC[g], .3); }
+      idx.forEach(i => { const x = X(rows[i].v); let L = 0; while (L < 12 && lv[L] != null && x - lv[L] < 2 * r * .92) L++; lv[L] = x; const y = base - r - 1 - L * 2 * r * .95; last[i] = [x, y]; const ed = rows[i].v !== rows[i].ov || rows[i].g !== rows[i].og; st.dot(x, y, i === sel ? r + 1.5 : r, GC[g], i === sel ? C.orange : ed ? "#F0A04B" : null); });
+      st.line(X(m), base - 62, X(m), base + 14, C.orange, 3);
+      st.text(JN[g] + " (n = " + vals.length + ")", 50, base - 108, { align: "left", size: 15, color: GC[g] }); st.text("mean " + m.toFixed(1) + " g    SD " + s.toFixed(1) + " g  (bar = mean ± 1 SD)", 690, base - 108, { align: "right", size: 13, color: C.muted, mono: true }); });
+    const tk = []; for (let v = Math.ceil(lo / 10) * 10; v <= 130; v += 10) tk.push(v); const fs = hi > 1500 ? 1000 : hi > 700 ? 250 : 100; for (let v = 200; v <= hi; v += fs) tk.push(v); for (const v of tk) { st.line(X(v), 269, X(v), 275, C.muted); st.text(v + "", X(v), 288, { size: 12, color: C.muted, bold: false }); }
+    st.text("sugar per day (grams). Drag any dot, or edit the dataframe below.", 500, 312, { size: 12, color: C.muted, bold: false }); }
+  function mini(stage, dist, markv, col, lab) { stage.clear(); let a = Infinity, b = -Infinity; for (let i = 0; i < dist.length; i++) { if (dist[i] < a) a = dist[i]; if (dist[i] > b) b = dist[i]; } a = Math.min(a, markv, 0); b = Math.max(b, markv, 0); const pad = (b - a) * .06 || 1; a -= pad; b += pad; const bin = (b - a) / 44;
+    const HXf = v => 30 + (v - a) / (b - a) * 940, nb = 44, c = new Uint32Array(nb); for (let i = 0; i < dist.length; i++) c[Math.min(nb - 1, Math.floor((dist[i] - a) / bin))]++; let top = 1; c.forEach(k => { if (k > top) top = k; });
+    c.forEach((k, j) => { if (k) stage.rect(HXf(a + j * bin) + 1, 215 - 170 * k / top, 940 / nb - 2, 170 * k / top, col); }); stage.line(30, 216, 970, 216, C.muted, 2); stage.line(HXf(markv), 20, HXf(markv), 216, C.orange, 5, [14, 9]); stage.text(lab, HXf(markv) + (HXf(markv) > 600 ? -14 : 14), 34, { align: HXf(markv) > 600 ? "right" : "left", size: 38, color: C.orange }); }
+  function paint(Rn) { if (!compute(Rn || 4000)) { $("#s4msg").textContent = "Each group needs at least 3 rows."; return; } $("#s4msg").textContent = "";
+    const g = (id, p, sub) => { const e = $("#" + id); e.className = "gauge " + (p < .05 ? "rej" : "keep"); $(".p", e).textContent = peq(p); $(".verdict", e).textContent = p < .05 ? "rules out chance" : "cannot rule out chance"; $(".sub", e).innerHTML = sub; };
+    const mx = Math.max(Math.abs(T.diff), T.se); g("g_t", T.p, "difference " + T.diff.toFixed(2) + ' <span style="display:inline-block;height:8px;background:var(--orange);vertical-align:middle;border-radius:3px;width:' + (70 * Math.abs(T.diff) / mx).toFixed(0) + 'px"></span><br>std. error ' + T.se.toFixed(2) + ' <span style="display:inline-block;height:8px;background:var(--muted);vertical-align:middle;border-radius:3px;width:' + (70 * T.se / mx).toFixed(0) + 'px"></span><br>t = ' + T.diff.toFixed(2) + " / " + T.se.toFixed(2) + " = <b>" + T.t.toFixed(2) + "</b>");
+    g("g_p", P.p, "statistic: " + STAT_NAME[stat] + "<br>observed " + P.obs.toFixed(2) + "; " + P.far + " of " + P.dist.length + " shuffles as far"); g("g_b", B.p, "statistic: " + STAT_NAME[stat] + "<br>" + Math.min(B.le, B.ge) + " of " + B.dist.length + " resamples reach zero");
+    mini(mp, P.dist, P.obs, C.navy, "observed"); mini(mb, B.dist, 0, C.teal, "zero"); draw(); }
+  function table() { $("#s4df tbody").innerHTML = rows.map((r, i) => '<tr data-i="' + i + '"><td>' + (i + 1) + '</td><td><input type="number" step="0.1" id="s4v' + i + '" value="' + r.v + '" aria-label="sugar, row ' + (i + 1) + '"></td><td><button type="button" class="pill g' + r.g + '">' + JN[r.g] + "</button></td><td style=\"font-family:var(--body);font-size:.78rem;color:var(--orange)\">" + (i === 49 ? "Jack's row 50" : "") + "</td></tr>").join(""); marks(); }
+  function marks() { document.querySelectorAll("#s4df tbody tr").forEach((tr, i) => { const r = rows[i]; tr.className = (r.v !== r.ov || r.g !== r.og ? "ed " : "") + (i === sel ? "cur" : ""); const p = $(".pill", tr); p.className = "pill g" + r.g; p.textContent = JN[r.g]; const inp = $("input", tr); if (document.activeElement !== inp) inp.value = r.v; }); }
+  function after(anim) { marks(); fit(anim); paint(); me.update(); }
+  const me = station({ key: "break", short: "Break it", title: "Break the t Test", mins: 13,
+    lede: "Jack's diet study from the lecture: 50 people on no specific diet and 50 on a less-sugar diet. Three tests watch the same data. Your job is to vandalize the dataframe and see which test loses its nerve.",
+    pair: "Swap seats again. For every challenge, the navigator states which gauges will flip <i>before</i> the driver makes the change.",
+    build(m) { rows = orig();
+      m.innerHTML = '<canvas id="s4c" aria-label="Dot plot of sugar intake for the two diet groups. Dots can be dragged."></canvas>' +
+        '<div class="controls"><span style="font-weight:600;font-size:.9rem">Statistic for the two resampling tests:</span><div class="seg" id="s4seg"><button type="button" data-s="mean" class="on">Mean</button><button type="button" data-s="trim">Trimmed mean</button><button type="button" data-s="median">Median</button></div>' + btn("s4reset", "Reset Jack's data", "alt") + '<span id="s4msg" class="readout" style="color:var(--warn)"></span></div>' +
+        '<div class="score"><div class="gauge" id="g_t"><div class="name">Welch t test</div><div class="p num"></div><span class="verdict"></span><div class="sub"></div></div>' +
+        '<div class="gauge" id="g_p"><div class="name">Permutation test</div><div class="p num"></div><span class="verdict"></span><canvas id="s4mp" aria-hidden="true"></canvas><div class="sub"></div></div>' +
+        '<div class="gauge" id="g_b"><div class="name">Bootstrap test</div><div class="p num"></div><span class="verdict"></span><canvas id="s4mb" aria-hidden="true"></canvas><div class="sub"></div></div></div>' +
+        why("Why? How does each gauge get its p-value?", "<b>t test:</b> difference in means divided by its " + term("se", "standard error") + ", compared with a t curve. The formula trusts that means of samples like these behave like a bell curve. <b>Permutation test:</b> 4,000 label shuffles of these exact 100 numbers. <b>Bootstrap test:</b> 4,000 redraws of each group from itself. The two small histograms show what each resampling test produced. All three are two-sided.") +
+        '<div class="jdf"><table class="df" id="s4df"><thead><tr><th>row</th><th>sugar (g)</th><th>group (click to move the row)</th><th></th></tr></thead><tbody></tbody></table></div>';
+      fit(false); st = Stage($("#s4c"), 322); mp = Stage($("#s4mp"), 240); mb = Stage($("#s4mb"), 240); table();
+      $("#s4seg").onclick = e => { const b = e.target.closest("button"); if (!b) return; stat = b.dataset.s; document.querySelectorAll("#s4seg button").forEach(x => x.classList.toggle("on", x === b)); paint(); me.update(); };
+      $("#s4reset").onclick = () => { rows = orig(); sel = -1; table(); after(true); };
+      $("#s4df").addEventListener("change", e => { if (e.target.tagName !== "INPUT") return; const i = +e.target.closest("tr").dataset.i, v = parseFloat(e.target.value); if (isNaN(v)) { e.target.value = rows[i].v; return; } rows[i].v = Math.max(0, Math.min(5000, Math.round(v * 100) / 100)); sel = i; after(true); });
+      $("#s4df").addEventListener("click", e => { const p = e.target.closest(".pill"); if (!p) return; const i = +p.closest("tr").dataset.i; rows[i].g = 1 - rows[i].g; sel = i; after(false); });
+      const c = $("#s4c");
+      c.onpointerdown = e => { const [x, y] = st.px(e); let best = -1, bd = 18; last.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = i; } }); if (best < 0) return; sel = best; drag = true; c.setPointerCapture(e.pointerId); marks(); draw(); const tr = document.querySelectorAll("#s4df tbody tr")[sel]; if (tr) { const box = $(".jdf"); box.scrollTop = tr.offsetTop - box.clientHeight / 2; } };
+      c.onpointermove = e => { if (!drag) return; const [x] = st.px(e); rows[sel].v = Math.round(Math.max(lo, Math.min(hi, inv(x))) * (inv(x) > BK ? 1 : 10)) / (inv(x) > BK ? 1 : 10); if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; marks(); paint(500); }); } };
+      c.onpointerup = () => { if (!drag) return; drag = false; after(true); };
+      paint(); },
+    show() { if (st) paint(); },
+    update() { if (!st || drag || !T) return; const a = activeTask(me); if (!a) return; const ch = changed(), one = ch.length === 1 ? ch[0] : null;
+      if (a.id === "s4b" && one && one.og === 0 && one.g === 0 && one.v >= 900 && stat === "mean" && T.p > .05) { S.rec.s4_typo_t = T.p; S.rec.s4_typo_perm = P.p; complete("s4b", "The difference in means jumped from 4.6 g to <b>" + T.diff.toFixed(1) + " g</b>, and the t test now says p = <b>" + T.p.toFixed(2) + "</b>. The permutation test (" + peq(P.p) + ") and the bootstrap test (" + peq(B.p) + ") did not flinch. Look at the shaded SD bar of the top group."); }
+      if (a.id === "s4d" && one && one.og === 0 && one.g === 0 && one.v < 900 && stat === "mean" && T.p > .05 && P.p < .05) { S.rec.s4_min = one.v; complete("s4d", "One person reporting <b>" + one.v.toFixed(0) + " g</b> is enough: t-test p = " + T.p.toFixed(3) + ", permutation " + peq(P.p) + ". One row out of 100 silenced the t test."); }
+      if (a.id === "s4e" && one && one.og === 1 && one.g === 1 && one.v >= 900 && stat === "mean") { S.rec.s4_wrong_perm = P.p; complete("s4e", "Now the typo pulls <i>against</i> the effect. The difference in means is " + T.diff.toFixed(1) + " g and all three gauges give up (permutation p = " + P.p.toFixed(2) + "). Resampling is not magic: a test of <b>means</b> believes whatever the means say."); }
+      if (a.id === "s4f" && one && one.og === 1 && one.g === 1 && one.v >= 900 && stat !== "mean" && P.p < .05) complete("s4f", "With the " + STAT_NAME[stat] + ", the difference is " + P.obs.toFixed(2) + " g and the permutation test is back to " + peq(P.p) + ". The typo is still in the data. The t gauge cannot follow, because its formula is built for means only."); } });
+  task(me, "s4a", "Read the scoreboard", b => { b.innerHTML = "<p>Nothing has been changed yet. What do the three gauges say about Jack's data?</p>";
+    mcq(b, "s4a", [{ t: "Only the t test rules out chance.", fb: "Read all three p-values against .05. Try again." }, { t: "All three rule out chance, with similar p-values.", ok: 1, fb: "Yes: t test p = 0.0026, and both resampling tests near 0.002. When data are well behaved, the three tests agree. This matches the lecture." }, { t: "None of them rules out chance.", fb: "All three p-values are far below .05. Try again." }]); });
+  task(me, "s4b", "Challenge 1: Jack's typo", b => { b.innerHTML = "<p>In the lecture, one value in the No Specific Diet group was entered as 1,000 g. Do it yourself: find <b>row 50</b> in the dataframe (it is tagged), type <b>1000</b>, and press Enter.</p><p>Before you press Enter, say out loud what each gauge will do.</p>"; });
+  task(me, "s4c", "Why did the t test let go?", b => { b.innerHTML = "<p>The typo made the difference between the groups almost five times larger. Why did the t test stop rejecting?</p>";
+    mcq(b, "s4c", [{ t: "The difference in means got smaller.", fb: "Look at the gauge: the difference grew from 4.6 to about 22. Try again." }, { t: "The standard error grew even faster than the difference, so t = difference / standard error shrank.", ok: 1, fb: "Yes. One wild value inflates the SD of its group (see the shaded bar), and the SD sits in the denominator of t. The difference went up about 5 times, the standard error about 12 times, so t fell from 3.1 to about 1.2. The shuffle test only asks where the difference falls among shuffled differences, and the typo travels with the shuffles." }, { t: "The t test noticed the typo and removed it.", fb: "No test knows which values are typos. Try again." }]); });
+  task(me, "s4d", "Challenge 2: the smallest crime", b => { b.innerHTML = "<p>Press <b>Reset Jack's data</b>. Now drag <b>one</b> dot of the No Specific Diet group to the right, a little at a time, until the t-test gauge turns orange while the permutation gauge stays teal. Leave every other row alone.</p>" + why("Hint", "Any dot in the top row will do. Watch the two little bars in the t gauge as you drag: the gray one (standard error) catches up with the orange one (difference)."); });
+  task(me, "s4e", "Challenge 3: the typo on the other side", b => { b.innerHTML = "<p>Reset again and keep the statistic on <b>Mean</b>. This time type <b>1000</b> into any row of the <b>Less Sugar Diet</b> group (rows 51 to 100). Predict first: will the resampling tests survive this one?</p>"; });
+  task(me, "s4f", "Challenge 4: change the question", b => { b.innerHTML = "<p>Leave that typo in place. Use the switch above the gauges to change the statistic from the mean to the <b>trimmed mean</b>, then try the <b>median</b>.</p>" + why("Why? What are these statistics?", "The " + term("trim", "trimmed mean") + " drops the lowest 20% and highest 20% of each group and averages the rest. The " + term("median", "median") + " is the middle value. A single wild value cannot move either one much. Resampling tests accept any statistic, because they never need a formula for its standard error."); });
+  task(me, "s4g", "What survived, and why", b => { b.innerHTML = "<p>Which summary of Station 4 is the most accurate?</p>";
+    mcq(b, "s4g", [{ t: "Permutation and bootstrap tests are immune to bad data.", fb: "Challenge 3 broke them too, as long as the statistic was the mean. Try again." }, { t: "The t test needs well-behaved data and is tied to the mean. Resampling tests use the data's own shape and work with any statistic, but they still answer the question the statistic asks.", ok: 1, fb: "Yes. That is the lecture's point about Jack: check the data first, pick a statistic that suits it, and let resampling do the arithmetic that no formula covers." }, { t: "The t test is always wrong and should never be used.", fb: "With well-behaved data it agreed with the other two in the first task. Try again." }]); });
+})();
+
+/* =====================================================================  STATION 5: the false alarm race */
+(function () {
+  let st, shape = "bell", size = "10,10", busy = false, res = null, log = [];
+  const SZ = { "10,10": [10, 10], "5,25": [5, 25], "4,40": [4, 40] }, NS = 1000;
+  const draw1 = r => shape === "bell" ? 50 + 10 * rnorm(r) : 300 * Math.exp(.9 * rnorm(r) * 1.3);
+  function draw() { st.clear(); const names = ["Welch t test", "Permutation test"], cols = [C.navy, C.teal];
+    st.text("1,000 studies in which there is NO real difference. An orange square is a study where the test cried dragon (p < .05).", 500, 20, { size: 14, color: C.muted, bold: false });
+    [0, 1].forEach(k => { const x0 = 60 + k * 480; st.text(names[k], x0, 50, { align: "left", size: 17, color: cols[k] });
+      for (let i = 0; i < NS; i++) { const cx = x0 + (i % 50) * 8, cy = 68 + Math.floor(i / 50) * 8; st.rect(cx, cy, 6.5, 6.5, res && i < res.n ? (res.rej[k][i] ? C.orange : cols[k]) : C.pale, res && i < res.n && !res.rej[k][i] ? .32 : 1); }
+      const y = 268, pct = res && res.n ? 100 * res.c[k] / res.n : 0; st.rect(x0, y, 400, 26, C.pale); st.rect(x0, y, Math.min(400, 400 * pct / 25), 26, pct > 7.5 ? C.orange : cols[k]);
+      st.line(x0 + 80, y - 8, x0 + 80, y + 34, C.ink, 2, [4, 3]); st.text("promised: 5%", x0 + 80, y + 46, { size: 12, color: C.ink });
+      st.text(res && res.n ? pct.toFixed(1) + "% (" + res.c[k] + " of " + res.n + ")" : "not run yet", x0 + 400, 50, { align: "right", size: 15, color: pct > 7.5 ? C.orange : C.muted });
+      for (let v = 0; v <= 25; v += 5) st.text(v + "%", x0 + 400 * v / 25, y + 46 + (v === 5 ? 16 : 0), { size: 11, color: C.muted, bold: false, alpha: v === 5 ? 0 : 1 }); });
+    // population sketch
+    const px = 60, py = 400, w = 300; st.text("The population both groups are drawn from:", px, 348, { align: "left", size: 13, color: C.muted }); st.g.beginPath();
+    for (let i = 0; i <= 100; i++) { const u = i / 100; let d; if (shape === "bell") { const z = (u - .5) * 7; d = Math.exp(-z * z / 2); } else { const x = .02 + u * 6; const s = 1.17; d = Math.exp(-Math.pow(Math.log(x), 2) / (2 * s * s)) / x / 1.55; } const X_ = px + u * w, Y_ = py - 28 * d; if (i === 0) st.g.moveTo(X_, Y_); else st.g.lineTo(X_, Y_); } st.g.lineTo(px + w, py); st.g.lineTo(px, py); st.g.closePath(); st.g.fillStyle = "#C9CEDC"; st.g.fill();
+    st.text(shape === "bell" ? "bell-shaped, like exam scores" : "skewed, like reaction times or income", px + w + 16, py - 14, { align: "left", size: 14, color: C.ink });
+    st.text("group sizes: " + SZ[size][0] + " and " + SZ[size][1], px + w + 16, py + 8, { align: "left", size: 14, color: C.ink, mono: true }); }
+  function run() { busy = true; $("#s5run").disabled = true; const [na, nb] = SZ[size], r = mulberry((Math.random() * 1e9) | 0); res = { n: 0, rej: [new Uint8Array(NS), new Uint8Array(NS)], c: [0, 0] };
+    const f = () => { for (let j = 0; j < 25 && res.n < NS; j++) { const a = [], b = []; for (let i = 0; i < na; i++) a.push(draw1(r)); for (let i = 0; i < nb; i++) b.push(draw1(r)); const t = welch(a, b).p < .05, p = permTest(a, b, mean, 199, r).p <= .05; res.rej[0][res.n] = t ? 1 : 0; res.rej[1][res.n] = p ? 1 : 0; if (t) res.c[0]++; if (p) res.c[1]++; res.n++; }
+      draw(); if (res.n < NS) requestAnimationFrame(f); else { busy = false; $("#s5run").disabled = false; const tp = 100 * res.c[0] / NS, pp = 100 * res.c[1] / NS; log.push([shape, size, tp, pp]);
+        if (shape === "bell" && size === "10,10") { S.rec.s5_bell_t = tp; S.rec.s5_bell_p = pp; } if (shape === "skew" && size === "4,40") { S.rec.s5_skew_t = tp; S.rec.s5_skew_p = pp; } save();
+        $("#s5log").innerHTML = "<b>Your runs</b><br>" + log.map(l => (l[0] === "bell" ? "bell" : "skewed") + ", " + l[1].replace(",", " vs ") + ": t test " + l[2].toFixed(1) + "%, permutation " + l[3].toFixed(1) + "%").join("<br>"); me.update(); } }; requestAnimationFrame(f); }
+  const me = station({ key: "race", short: "False alarms", title: "The False Alarm Race", mins: 6,
+    lede: "A test at the .05 level makes a promise: when nothing is going on, it will cry dragon in only 5% of studies. Here nothing is going on, by construction. Both groups in every study come from the same population. Which test keeps its promise?",
+    pair: "Last swap. Before each run, both of you bet on a percentage for each test.",
+    build(m) { m.innerHTML = '<canvas id="s5c" aria-label="Two grids of 1,000 simulated studies, one per test"></canvas><div class="controls"><div class="seg" id="s5shape"><button type="button" data-v="bell" class="on">Bell-shaped</button><button type="button" data-v="skew">Skewed</button></div><div class="seg" id="s5size"><button type="button" data-v="10,10" class="on">10 vs 10</button><button type="button" data-v="5,25">5 vs 25</button><button type="button" data-v="4,40">4 vs 40</button></div>' + btn("s5run", "Run 1,000 studies", "hot") + '</div><p class="mono" id="s5log" style="font-size:.85rem;color:var(--muted)"></p>' +
+        why("Why? What is a false alarm?", "A " + term("type1", "false alarm (Type I error)") + " is a study that declares an effect when none exists. Every study here is such a no-effect study, so every orange square is a false alarm. In the permutation test each study gets 199 label shuffles.");
+      st = Stage($("#s5c"), 430);
+      const seg = (id, set) => { $("#" + id).onclick = e => { const b = e.target.closest("button"); if (!b || busy) return; set(b.dataset.v); document.querySelectorAll("#" + id + " button").forEach(x => x.classList.toggle("on", x === b)); res = null; draw(); }; };
+      seg("s5shape", v => { shape = v; }); seg("s5size", v => { size = v; }); $("#s5run").onclick = () => { if (!busy) run(); }; draw(); },
+    show() { if (st) draw(); },
+    update() { if (!st || busy) return; const a = activeTask(me); if (!a) return; const lastRun = log[log.length - 1];
+      if (a.id === "s5b" && log.some(l => l[0] === "bell" && l[1] === "10,10")) complete("s5b", "Both tests land near 5%. With bell-shaped data and equal groups, the t test keeps its promise.");
+      if (a.id === "s5c" && lastRun && lastRun[0] === "skew" && lastRun[1] === "4,40") complete("s5c", "t test: <b>" + lastRun[2].toFixed(1) + "%</b> false alarms. Permutation test: <b>" + lastRun[3].toFixed(1) + "%</b>. Same studies, same data, same .05 level."); } });
+  task(me, "s5a", "The promise", b => { b.innerHTML = "<p>No study here has a real effect. If a test at the .05 level is honest, in about how many of 1,000 studies should it cry dragon?</p>";
+    mcq(b, "s5a", [{ t: "0", fb: "Chance alone sometimes produces a large gap, as the Shuffle Machine showed. Try again." }, { t: "About 50", ok: 1, fb: "Yes: 5% of 1,000. That is the meaning of the " + term("alpha", "significance level") + "." }, { t: "About 500", fb: "That would be a coin flip. Try again." }]); });
+  task(me, "s5b", "A fair fight", b => { b.innerHTML = "<p>Keep <b>Bell-shaped</b> and <b>10 vs 10</b>. Press <b>Run 1,000 studies</b>.</p>"; });
+  task(me, "s5c", "An unfair fight", b => { b.innerHTML = "<p>Switch to <b>Skewed</b> and <b>4 vs 40</b> (a tiny pilot group against a large one). Bet first, then run.</p>"; });
+  task(me, "s5d", "Who kept the promise?", b => { b.innerHTML = "<p>What happened in the unfair fight?</p>";
+    mcq(b, "s5d", [{ t: "Both tests stayed near 5%.", fb: "Compare the two percentages from your last run. Try again." }, { t: "The t test cried dragon two to three times more often than it promised. The permutation test stayed near 5%.", ok: 1, fb: "Yes. With skewed data and a tiny group, the t curve is the wrong yardstick, so a p-value of .05 from the t test does not mean what it claims. The permutation test builds its yardstick from the data in hand, so its promise holds whatever the shape. Run the other combinations if there is time." }, { t: "The permutation test cried dragon more often than the t test.", fb: "Compare the two percentages from your last run. Try again." }]); });
+})();
+</script>
+</body>
+</html>
